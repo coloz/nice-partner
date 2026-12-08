@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "sourcePolicy": "Manufacturer datasheets and product documentation; no imported implementation.",
+  "seeed": {
+    "productAliases": 24,
+    "documented": 13,
+    "blocked": 11,
+    "hardwareValidated": 0
+  },
+  "otherProfiles": [
+    "NativeEpaper.h",
+    "NativeEpaperUc.h",
+    "NativeEpaperUc8159.h",
+    "NativeEpaperSsd.h"
+  ],
+  "hardwareValidated": 0
+}

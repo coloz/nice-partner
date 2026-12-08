@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light"><title>Nice Partner · 语音管理台</title>
+  <link rel="stylesheet" href="/console.css"><script type="module" src="/console.js"></script>
+</head>
+<body>
+  <main id="login-view" class="login-shell" hidden>
+    <form id="login-form" class="login-card">
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Nice Partner</div>
+      <h1>登录语音管理台</h1>
+      <p class="muted">使用服务首次启动时生成的管理员密码登录。</p>
+      <label>管理员密码<input id="password" name="password" type="password" required autocomplete="current-password"></label>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button class="primary wide">登录</button>
+      <a class="login-switch" href="/console">前往设备用户控制台</a>
+    </form>
+  </main>
+  <div id="console" class="shell" hidden>
+    <aside>
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Nice Partner</div>
+      <nav aria-label="管理台导航">
+        <a href="#devices" data-route="devices"><span class="nav-icon device-icon" aria-hidden="true"></span>设备</a>
+        <a href="#users" data-route="users"><span class="nav-icon user-icon" aria-hidden="true"></span>用户账户</a>
+        <a href="#keys" data-route="keys"><span class="nav-icon key-icon" aria-hidden="true"></span>API 密钥</a>
+        <a href="#pools" data-route="pools"><span class="nav-icon pool-icon" aria-hidden="true"></span>调度池</a>
+        <a href="#activity" data-route="activity"><span class="nav-icon activity-icon" aria-hidden="true"></span>运行记录</a>
+        <a href="#guide" data-route="guide"><span class="nav-icon book-icon" aria-hidden="true"></span>接入指南</a>
+      </nav>
+      <div class="side-foot"><span id="service-dot" class="status-dot"></span><span id="sync-status">正在读取服务状态</span></div>
+    </aside>
+    <div class="workspace">
+      <header><span>语音管理台 <b>/</b> <strong id="breadcrumb">设备</strong></span><div class="header-tools"><a href="/console">用户控制台</a><button id="logout" class="quiet">退出登录</button></div></header>
+      <main class="canvas">
+        <div class="page-head"><div><h1 id="page-title"></h1><p id="page-desc" class="muted"></p></div><button id="add" class="primary"></button></div>
+        <div id="flash" role="status" aria-live="polite" hidden></div>
+        <div id="stats" class="stats"></div>
+        <details id="turn-summary" class="details summary-panel" hidden><summary>耗时分布与常见错误</summary><div id="summary-body"></div></details>
+        <section id="listing" class="surface">
+          <div class="list-head"><h2 id="list-title"></h2><input id="search" type="search" aria-label="搜索列表" placeholder="搜索名称或 ID"></div>
+          <div id="filters" class="filter-bar" hidden></div>
+          <div id="records" class="records"></div>
+        </section>
+        <section id="guide" class="guide" hidden>
+          <article class="surface"><h2>一 · 连接模型服务</h2><p>在 <a href="#keys">API 密钥</a> 中添加服务商和密钥。第一把启用的密钥会成为默认配置。可以为每台设备指定另一把密钥，也可以选择本地诊断模式检查录放音。</p></article>
+          <article class="surface"><h2>二 · 配置 VoiceStarter</h2><p>在 <a href="#devices">设备</a> 中创建设备并复制令牌。通过 Arduino 串口监视器使用 <code>host</code>、<code>port</code>、<code>id</code> 和 <code>token</code> 设置连接。ID 位于设备名称下方。输入 <code>ca</code> 后粘贴完整 CA 证书，再输入 <code>END</code>，最后输入 <code>reboot</code>。</p><a class="link-button" href="/ca.pem" download="ca.pem">下载设备 CA 证书</a><p>主机名或 IP 应与服务证书匹配。S31 使用 Wi-Fi，P4 示例优先使用以太网。设备时钟同步后即可建立 WSS 连接。</p></article>
+          <article class="surface"><h2>三 · 验证对话</h2><p>设备上线后先运行 <code>tone</code> 和 <code>loopback</code> 检查音频，再按住说话。免按键固件可以输入 <code>wake</code> 或 <code>continuous</code> 开启本地唤醒和连续对话。</p></article>
+        </section>
+      </main>
+    </div>
+  </div>
+  <dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close-dialog" aria-label="关闭" class="close">×</button></div><div id="dialog-body"></div></dialog>
+  <div id="starting" class="starting" role="status">正在连接管理台…</div>
+</body>
+</html>

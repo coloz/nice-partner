@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Nice Partner 面向 ESP32-S31、ESP32-P4 和 ESP32-S3 的轻量 Arduino 语音库与局域网服务器设计。">
+  <title>Nice Partner · ESP32 语音助手技术设计</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink:#17282b; --soft:#4c6161; --accent:#006b5b; --accent-dark:#095647;
+      --accent-bg:#e6f3ed; --paper:#fff; --page:#f2f6f4; --line:#d4e0db;
+      --night:#142e2a; --code:#f2f6f5; --warning:#7d4811;
+      --sans:"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
+      --mono:"Cascadia Code","Consolas",monospace;
+    }
+    *,*::before,*::after {box-sizing:border-box}
+    html {scroll-padding-top:26px;scroll-behavior:smooth}
+    body {margin:0;background:var(--page);color:var(--ink);font:16px/1.68 var(--sans)}
+    h1,h2,h3,h4,p,ul,ol {margin-top:0}
+    h1,h2,h3,h4 {line-height:1.24;letter-spacing:-.02em;color:var(--ink)}
+    h1 {font-size:clamp(2rem,4.8vw,3.7rem);margin-bottom:18px}
+    h2 {font-size:clamp(1.55rem,2.4vw,2rem);margin-bottom:15px}
+    h3 {font-size:1.15rem;margin:26px 0 10px}
+    h4 {font-size:1rem;margin:0 0 8px}
+    p {margin-bottom:13px}
+    a {color:var(--accent-dark);text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+    a:hover {color:#00352b}
+    a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible {outline:3px solid #007967;outline-offset:3px}
+    code {font: .91em var(--mono);color:#164138;background:var(--code);padding:.12em .27em;border-radius:4px;overflow-wrap:anywhere}
+    pre {margin:12px 0;background:#112e2a;color:#d8f5e8;padding:16px;border-radius:8px;overflow:auto;font: .83rem/1.5 var(--mono)}
+    pre code {background:none;color:inherit;padding:0;overflow-wrap:normal;white-space:pre}
+    ul,ol {padding-left:23px;margin-bottom:14px}
+    li+li {margin-top:5px}
+    .skip {position:absolute;top:-110px;left:14px;background:#fff;padding:8px 14px;z-index:6}
+    .skip:focus {top:10px}
+    .hero {background:var(--night);color:#dbece6;border-bottom:5px solid #55be9c}
+    .hero-inner {max-width:1450px;margin:auto;padding:48px 48px 38px;display:grid;grid-template-columns: minmax(0,1fr) minmax(245px,310px);gap:40px;align-items:end}
+    .hero h1 {color:white}
+    .hero-left {min-width:0}
+    .hero p {font-size:1.06rem;margin:0;max-width:760px;color:#def0e7}
+    .brand,.section-label {margin-bottom:8px;font-size:.78rem;font-weight:750;letter-spacing:.12em;color:var(--accent)}
+    .brand {color:#84d8ba}
+    .meta {padding:11px 0 1px 18px;border-left:1px solid #4d7469;color:#d6ece2;font-size:.89rem}
+    .meta strong {display:block;margin-bottom:5px;color:white}
+    .meta span {display:block}
+    .layout {max-width:1450px;margin:auto;display:grid;grid-template-columns:210px minmax(0,1fr);gap:24px;align-items:start;padding:25px 40px 56px}
+    aside {position:sticky;top:20px}
+    nav {border:1px solid var(--line);background:#f9fbfa;border-radius:11px;padding:14px}
+    nav strong {display:block;font-size:.82rem;letter-spacing:.08em;padding:0 7px 7px;color:var(--soft)}
+    nav a {display:block;text-decoration:none;color:#284641;padding:6px 8px;border-radius:5px;font-size:.87rem;line-height:1.4}
+    nav a:hover,nav a[aria-current="location"] {background:var(--accent-bg);color:#004e40}
+    main {min-width:0}
+    main > section {padding:27px 30px 25px;background:var(--paper);border:1px solid var(--line);border-radius:13px;margin-bottom:18px;min-width:0}
+    main > section > :last-child {margin-bottom:0}
+    .grid {display:grid;gap:12px;margin:15px 0}
+    .two {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .three {grid-template-columns:repeat(3,minmax(0,1fr))}
+    .panel {padding:15px;border:1px solid var(--line);border-radius:8px;background:#fbfdfc;min-width:0}
+    .panel h3,.panel h4 {margin:0 0 8px;font-size:1rem}
+    .panel p:last-child,.panel ol:last-child {margin-bottom:0}
+    .diagram {display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr) 30px minmax(0,1fr);gap:8px;align-items:stretch;margin:17px 0}
+    .diagram .node {min-width:0;border-radius:8px;padding:13px;background:var(--accent-bg);border:1px solid #c6e0d5}
+    .diagram .node strong {display:block;margin-bottom:4px;color:#103e34}
+    .diagram .node span {font-size:.88rem;color:#2d534a}
+    .arrow {align-self:center;text-align:center;color:var(--accent-dark);font-size:1.35rem}
+    .callout,.note {border-radius:7px;padding:12px 15px;background:var(--accent-bg);color:#164136;margin:13px 0}
+    .callout {border-left:4px solid #15806b}
+    .callout p:last-child,.note p:last-child {margin-bottom:0}
+    .source-note,.muted {color:var(--soft);font-size:.88rem}
+    .source-note {margin:10px 0 0}
+    .sources {list-style:none;padding:0}
+    .sources li {padding:10px 0;border-top:1px solid var(--line)}
+    .sources li strong {margin-right:.35em}
+    .table-scroll {overflow:auto;margin:14px 0 12px;scrollbar-color:#a8c4b9 transparent}
+    table {border-collapse:collapse;width:100%;text-align:left;font-size:.9rem;border:1px solid var(--line);margin:14px 0}
+    .table-scroll table {margin:0;min-width:590px}
+    th,td {padding:9px 11px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+    th {background:#eaf3ef;color:#163f35;font-weight:700}
+    tbody tr:nth-child(even) td {background:#f8faf9}
+    th:last-child,td:last-child {border-right:0}
+    td p:last-child {margin-bottom:0}
+    #server th:first-child, #server td:first-child, #latency th:first-child, #latency td:first-child, #experience th:first-child, #experience td:first-child, #example th:first-child, #example td:first-child {min-width:7.5em}
+    .detail {margin:11px 0;border:1px solid var(--line);border-radius:7px;background:#fbfdfc}
+    .detail summary {padding:10px 13px;font-weight:650;color:#194e42;cursor:pointer}
+    .detail-body {padding:0 13px 4px}
+    .filters {display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:13px 0}
+    .filters input {margin-left:auto;min-width:14ch;flex:0 1 250px}
+    .filters button,.filters input {font:inherit;font-size:.85rem;border:1px solid #a9c8be;border-radius:6px;padding:5px 9px;background:white;color:#21413a}
+    .filters button {cursor:pointer}
+    .filters button[aria-pressed="true"] {background:#106658;border-color:#106658;color:#fff}
+    .filter-meta {color:var(--soft);font-size:.84rem;margin:0}
+    .filter-none {color:var(--warning)}
+    .pill,.badge {display:inline-block;padding:1px 6px;border-radius:4px;background:var(--accent-bg);color:#1a5044;white-space:nowrap;font-size:.86em}
+    [hidden] {display:none!important}
+    footer {max-width:1450px;margin:auto;padding:0 42px 25px;color:var(--soft);font-size:.84rem}
+    @media (max-width:1000px) {
+      .layout {grid-template-columns:170px minmax(0,1fr);padding-inline:24px;gap:16px}
+      .hero-inner {padding-inline:30px}
+      main > section {padding:22px}
+    }
+    @media (max-width:750px) {
+      html {scroll-padding-top:12px}
+      .hero-inner {grid-template-columns:1fr;gap:18px;padding:32px 20px 25px}
+      .meta {padding-top:0}
+      .layout {display:block;padding:13px 12px 26px}
+      aside {position:static;margin-bottom:12px}
+      nav {display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:8px}
+      nav strong {padding:4px 8px}
+      nav a {padding:5px 7px;font-size:.82rem}
+      main > section {padding:17px;margin-bottom:11px}
+      .two,.three {grid-template-columns:1fr}
+      .diagram {grid-template-columns:1fr;gap:3px}
+      .arrow {transform:rotate(90deg);line-height:1}
+      section table:not(.responsive) {font-size:.83rem}
+      #coverage .filters input {margin-left:0}
+      footer {padding-inline:18px}
+    }
+    @media (prefers-reduced-motion:reduce) {html {scroll-behavior:auto}}
+    @media print {
+      :root {--page:#fff;--paper:#fff}
+      .hero {background:white;color:black;border-bottom:1px solid #666}
+      .hero-inner,.layout {display:block;padding:12px;margin:0}
+      .hero h1,.hero p,.brand,.meta,.meta strong {color:black}
+      .meta {border-left:0;padding-left:0}
+      aside,.filters,.filter-meta,.filter-none,.skip {display:none!important}
+      main > section {border:0;border-radius:0;margin:0;padding:12px 0}
+      main > section h2,main > section h3 {break-after:avoid}
+      tr,pre,.panel {break-inside:avoid}
+      thead {display:table-header-group}
+      .table-scroll {overflow:visible}
+      .table-scroll table {min-width:0}
+      #coverage tbody tr[hidden] {display:table-row!important}
+      pre {color:#222;background:#f2f6f5}
+      pre code {color:#222}
+      details > .detail-body {display:block}
+      footer {padding:0 12px}
+    }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-left">
+      <div class="brand">NICE PARTNER</div>
+      <h1>ESP32 语音助手技术设计</h1>
+      <p>一个用于录音、接收语音回复和管理对话的 Arduino 库，支持 ESP32-S31 与 ESP32-P4。用户应用自行组合 NICE_GFX 和其他 Arduino 库，语音服务可部署在局域网。</p>
+    </div>
+    <div class="meta">
+      <strong>Arduino 语音库 + Node.js 服务</strong>
+      <span>设备与运维设计 · 2026-11-25</span>
+      <span>应用独立管理界面和外设</span>
+    </div>
+  </div>
+</header>
+<div class="layout">
+  <aside>
+    <nav aria-label="设计文档目录">
+      <strong>目录</strong>
+      <a href="#overview">架构总览</a>
+      <a href="#coverage">功能覆盖</a>
+      <a href="#device">设备端 Arduino 库</a>
+      <a href="#server">服务器端</a>
+      <a href="#protocol">端到端协议</a>
+      <a href="#latency">低延迟设计</a>
+      <a href="#experience">交互体验</a>
+      <a href="#example">VoiceStarter 完整示例</a>
+      <a href="#app-integration">应用与 NICE_GFX</a>
+      <a href="#security">权限与隐私</a>
+      <a href="#delivery">阶段与验收</a>
+      <a href="#references">参考来源</a>
+    </nav>
+  </aside>
+  <main id="main">
+    <section id="overview">
+  <div class="section-label">架构总览</div>
+  <h2>语音库由用户应用组合</h2>
+  <p><strong>NicePartner 是面向 ESP32-S31、ESP32-P4 和 ESP32-S3 的 Arduino 库。</strong>它接收应用提供的麦克风数据，把对话请求送到服务器，再向应用交付可播放音频、字幕和会话事件。Arduino 草图负责联网、麦克风、扬声器、按键、屏幕和具体外设。<a href="nice-partner-library/examples/VoiceStarter/README.md">VoiceStarter</a> 提供板级预设和自定义板接口。服务器可以部署在局域网，为多种终端提供同一套语音能力。</p>
+  <div class="diagram" aria-label="用户应用、Arduino 语音库和本地服务之间的数据流">
+    <div class="node"><strong>用户的 Arduino 应用</strong><span>音频驱动、按键、NICE_GFX、用户选择的硬件和业务库</span></div>
+    <div class="arrow" aria-hidden="true">⇄</div>
+    <div class="node"><strong>NicePartner Arduino 库</strong><span>PCM 输入输出、音频缓冲、传输、会话、取消、状态事件</span></div>
+    <div class="arrow" aria-hidden="true">⇄</div>
+    <div class="node"><strong>Nice Partner 服务端</strong><span>设备认证、模型语音、密钥调度、对话诊断</span></div>
+  </div>
+  <div class="grid three">
+    <article class="panel"><h3>Arduino 优先</h3><p>使用 Arduino-ESP32 4.0.0 作为拟验收基线。经 Arduino IDE 安装 ZIP 或用 Arduino CLI 构建，无屏幕依赖。同一个 <a href="#example">VoiceStarter 示例</a>覆盖 S31 与 P4 的首次连接、录放音和对话。</p></article>
+    <article class="panel"><h3>WSS 双向语音</h3><p>设备预连局域网服务。首版用二进制 PCM16、短帧和短队列，边说边发、边收边播。可选 WebRTC 仅在目标板实测确有收益后启用。</p></article>
+    <article class="panel"><h3>用户应用保留硬件控制</h3><p>同一个 NicePartner 库可以被串口语音盒、NICE_GFX 桌面终端和其他 Arduino 应用使用。应用拥有引脚、反馈、样式、组件和状态更新时机。</p></article>
+  </div>
+  <div class="callout"><strong>运行独立语音服务</strong>　S31 Korvo 配备 800×480 RGB 触屏时，打开 VoiceStarterDisplay 可使用深浅配色可切换的语音工作台；S31 和 P4 的基础音频草图为 VoiceStarter。在同一局域网的 PC 上启动 Node.js 服务，在管理台配置模型密钥后即可进行真实对话。<br><a href="NicePartner-0.2.3.zip">下载 Arduino 库 0.2.3</a> · <a href="nice-partner-library/examples/VoiceStarterDisplay/README.md">配置 Korvo 触屏工作台</a> · <a href="nice-partner-library/examples/VoiceStarter/README.md">选择板型与配置唤醒</a> · <a href="nice-partner-service/README.md">启动服务</a> · <a href="acceptance.html">查看 0.2.2 语音实板验收</a></div>
+  <div class="callout"><strong>设计范围</strong>　从五个参考项目提炼语音与会话能力。独立服务负责设备认证、模型语音、密钥调度和运行诊断。屏幕、外设和产品交互由用户组合，本项目设备侧只交付 Arduino 库及语音示例。</div>
+</section>
+
+<section id="coverage">
+  <div class="section-label">功能覆盖</div>
+  <h2>参考功能由哪一层承接</h2>
+  <p>这张表同时标注了设备库、服务器和用户应用。阶段是开发与验证顺序。应用侧条目用于说明接入点，由实际项目选择并实现。</p>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="功能覆盖表"><table>
+    <thead><tr><th scope="col">能力</th><th scope="col">参考</th><th scope="col">责任与实现</th><th scope="col">阶段</th></tr></thead>
+    <tbody>
+      <tr data-phase="1"><th scope="row">设备身份与连接</th><td><a href="#ref-muse">Muse</a> · <a href="#ref-xiaozhi">小智</a></td><td>库连接服务器、验证证书、协商协议，并报告重连状态。应用负责联网、服务器地址和凭证存储。</td><td><span class="badge">M1</span></td></tr>
+      <tr data-phase="1"><th scope="row">PCM 录放音接口</th><td><a href="#ref-elato">ElatoAI</a> · <a href="#ref-livekit">LiveKit</a></td><td>库接收和交付带格式约定的 PCM 样本，应用通过选定的音频库初始化并驱动麦克风及扬声器。</td><td><span class="badge">M1</span></td></tr>
+      <tr data-phase="1"><th scope="row">按键或应用触发</th><td><a href="#ref-ha">Voice PE</a> · <a href="#ref-xiaozhi">小智</a></td><td>库提供开始、结束、取消。软件按钮、触控和 GPIO 按键由应用映射到这三个操作。</td><td><span class="badge">M1</span></td></tr>
+      <tr data-phase="1"><th scope="row">流式语音对话</th><td><a href="#ref-elato">ElatoAI</a> · <a href="#ref-xiaozhi">小智</a></td><td>库连接 WSS 发送语音并接收回复。服务器提供 ASR → LLM → TTS 级联链路及原生 Realtime 语音。</td><td><span class="badge">M1</span></td></tr>
+      <tr data-phase="1"><th scope="row">按住说话与播报取消</th><td><a href="#ref-muse">Muse</a> · <a href="#ref-xiaozhi">小智</a></td><td>库支持按住录音、松开提交、清空旧轮次的数据。应用音频任务按代次停止并清理硬件播放队列。界面事件用于反馈状态。</td><td><span class="badge">M1</span></td></tr>
+      <tr data-phase="1"><th scope="row">字幕与状态事件</th><td><a href="#ref-muse">Muse</a> · <a href="#ref-elato">ElatoAI</a></td><td>库交付部分/最终字幕、聆听/回复状态和原因明确的错误。应用自行决定展示、留存或播报。</td><td><span class="badge">M1</span></td></tr>
+      <tr data-phase="1"><th scope="row">配网与换网边界</th><td><a href="#ref-muse">Muse</a> · <a href="#ref-xiaozhi">小智</a></td><td>BLE 和 Wi‑Fi 配网由独立应用负责。服务器可签发设备凭证，语音库使用已配置的网络与凭证。</td><td><span class="badge">M1</span></td></tr>
+      <tr data-phase="1"><th scope="row">独立单轮 HTTP 问答</th><td><a href="#ref-muse">Muse 留言</a> · <a href="#ref-xiaozhi">小智后端</a></td><td>服务器提供上传、查询及取回音频 API。应用可用 Arduino HTTP 客户端调用。实时功能继续走 WSS。</td><td><span class="badge">M1</span></td></tr>
+      <tr data-phase="2"><th scope="row">自定义本地唤醒词</th><td><a href="#ref-muse">Muse</a> · <a href="#ref-ha">Voice PE</a> · <a href="#ref-xiaozhi">小智</a></td><td>示例可选择预置词或导入兼容的唤醒模型，由应用在板上检测后调用 <code>startTurn()</code>。待机音频留在板端。<a href="#hands-free">免按键示例</a>。</td><td><span class="badge">M2</span></td></tr>
+      <tr data-phase="2"><th scope="row">VAD、全双工与插话</th><td><a href="#ref-ha">Voice PE</a> · <a href="#ref-muse">Muse</a></td><td>语音自动判停、等待或播报期间开口打断、短时连续追问。应用实现板级回声消除和静音。根据双板实测开放相应模式。</td><td><span class="badge">M2</span></td></tr>
+      <tr data-phase="2"><th scope="row">音频编解码选项</th><td><a href="#ref-xiaozhi">小智</a> · <a href="#ref-livekit">LiveKit</a></td><td>PCM 为基础，实测后可加独立 Opus / WebRTC 适配器。公开音频接口仍提供 PCM，应用无须处理网络帧。</td><td><span class="badge">M2</span></td></tr>
+      <tr data-phase="2"><th scope="row">角色、音色、语言与模型</th><td><a href="#ref-elato">ElatoAI</a> · <a href="#ref-xiaozhi">小智后端</a></td><td>服务器配置模型和权限，应用可请求切换已授权的配置档。库传递配置引用、状态和错误。</td><td><span class="badge">M2</span></td></tr>
+      <tr data-phase="2"><th scope="row">提醒、任务与记忆</th><td><a href="#ref-muse">Muse</a> · <a href="#ref-xiaozhi">小智后端</a></td><td>服务器可配置任务、通知和留存。设备库接收通知与显示/播报所需数据，如何呈现由应用决定。</td><td><span class="badge">M2</span></td></tr>
+      <tr data-phase="2"><th scope="row">设备运维</th><td><a href="#server">管理台</a></td><td>创建、停用设备，查询在线状态，设置模型路由，签发配对码与轮换令牌。</td><td><span class="badge">M2</span></td></tr>
+      <tr data-phase="2"><th scope="row">NICE_GFX、其他 Arduino 库</th><td><a href="#app-integration">应用组合</a></td><td>草图订阅中立的语音事件并更新自己的状态模型。显示、图像、相机、LED、继电器和 OTA 依照产品需求另行集成。</td><td><span class="badge">M2</span></td></tr>
+      <tr data-phase="3"><th scope="row">多密钥调度</th><td><a href="#server">服务运维</a></td><td>显式调度池、优先级、权重、在途统计和故障冷却，按设备或全局配置生效。</td><td><span class="badge">M3</span></td></tr>
+      <tr data-phase="3"><th scope="row">对话诊断与审计</th><td><a href="#server">运行记录</a></td><td>按设备查看阶段耗时、错误码、密钥和调度路径，导出筛选结果，与配置变更历史对照。</td><td><span class="badge">M3</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="device">
+  <div class="section-label">设备端 · Arduino 库</div>
+  <h2>NicePartner 公共接口</h2>
+  <p>交付形式为可在 Arduino IDE 安装的 C++ 源码库，入口为 <code>&lt;NicePartner.h&gt;</code>。库负责语音会话、设备认证、WSS、PCM 分帧及缓冲、状态事件、取消和回连。应用向库喂入样本，并自行拉取样本送到扬声器。接入库只需网络可用与正确的音频格式。</p>
+  <div class="grid two">
+    <article class="panel">
+      <h3>应用拥有的资源</h3>
+      <p>联网及凭证配置，麦克风、扬声器、I²S 和编解码器初始化，按键、屏幕、灯、触摸、摄像头、传感器、应用资源与整机 OTA。库无需固定引脚、显示框架、板级 BSP 或设备产品逻辑。</p>
+    </article>
+    <article class="panel">
+      <h3>库对外提供的数据</h3>
+      <p>连线与会话状态、临时及最终字幕、音频就绪、播放复位、轮次完成和错误。可选扩展传递通知与工具请求，执行权在应用。文本使用 UTF-8，事件与媒体携带轮次和播放代次。</p>
+    </article>
+  </div>
+  <h3>接口草案</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">接口</th><th scope="col">语义</th></tr></thead>
+    <tbody>
+      <tr><td><code>begin(config)</code> / <code>stop()</code></td><td>设置地址、设备凭证、信任根和缓冲上限。应用完成联网及凭证保存。停止时使活动轮次失效，结束 I/O 并释放库自身资源。</td></tr>
+      <tr><td><code>startTurn()</code> / <code>endTurn(handle)</code></td><td>开始时发给应用不可复用的 <code>TurnHandle</code>，归属于已授权的连接。已就绪时接收首段 PCM，服务器确认另外上报。结束时原子关闭本轮写入，有界排空已收样本，再以实际发送的末帧提交。</td></tr>
+      <tr><td><code>writePcm(handle, samples, count)</code></td><td>确认句柄属于当前采集轮，复制接收的样本并返回数量。旧句柄即使来自恢复运行的采集任务也会被拒绝。连续性已破坏的轮次以 <code>InputOverrun</code> 结束，短暂停滞按有界背压处理。</td></tr>
+      <tr><td><code>readPcm(out, capacity)</code><br><code>playbackGeneration()</code></td><td>返回非阻塞读取结果、轮次与代次。音频任务独自负责提交硬件数据，发现代次变动时清掉旧软件与 DMA 数据。硬件写入前确认代次仍有效，音频任务的复位命令优先于后续写入。</td></tr>
+      <tr><td><code>cancelTurn(handle)</code><br><code>setInputMuted(muted)</code></td><td>取消会立即失效旧代次，清输入输出队列并异步通知服务端。服务端已结束而扬声器仍在播时，也可取消本地播放。逻辑输入静音关闭采集提交，撤销尚在进行的上传并丢弃未发送的样本。应用负责及时唤醒音频任务、截断播放或实际停麦，以及清理本地唤醒缓存。</td></tr>
+      <tr><td><code>reportPlayback(progress)</code></td><td>可选。应用按轮次、代次和硬件进度报告开始、已播样本与结束。 <code>readPcm()</code> 表示移交数据。实际播放回执用于界面、测量和提供商支持的截断。</td></tr>
+      <tr><td><code>onEvent(callback)</code> / <code>poll()</code><br><code>getSnapshot()</code></td><td>事件带单调序号、连接和轮次标识。回调在应用任务上执行，释放库锁后调用，文本只在回调中有效。可合并临时字幕和指标。最终结果、错误和复位有优先级，并可通过快照同步最新状态。实际停止播放不依赖 <code>poll()</code>。</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">API 命名是设计草案。由同一应用控制任务串行发起控制调用，PCM 接口由各一个采集与播放任务调用。音频任务在复位后应确认 DMA 已停止，再接受新代次。网络与 TLS 在带超时的 I/O 任务处理。避免从中断或回调里重入库。</p>
+    <h3>音频和可选扩展</h3>
+  <p>按键及免按键模式共用 <strong>16 kHz、单声道、PCM16LE</strong>。VoiceStarter 在常驻 WSS 连接上发送 20 ms 帧，每帧 320 个样本、640 字节。库也支持 10 ms 帧，每帧 160 个样本、320 字节。单方向 PCM 约 32 kB/s，未计传输开销。队列上限按时间而非固定帧数控制。应用将硬件声道及采样率适配为当前库格式。提供商的 24 kHz TTS 等格式在服务器侧转换。 <a href="#latency">队列预算与验收</a></p>
+  <p>应用使用可选的语音前端适配器，负责唤醒检测、VAD、AEC 及模型加载。触发唤醒或追问后调用同一 <code>startTurn()</code>。语音打断由应用控制采录与播放，库提供取消、代次与缓冲清理。后续可加入显式启用的 Opus 适配，公共接口继续面向 PCM。完整会话历史、音源、声线和模型由服务器处理。</p>
+  <h3>目标与兼容性</h3>
+  <p>首轮采用 <strong>Arduino-ESP32 4.0.0</strong>，编译验收分别覆盖 <code>esp32:esp32:esp32s31</code> 和 <code>esp32:esp32:esp32p4</code>。参考台架可选 S31 Korvo-1 和 P4 Function-EV。S31 可使用原生 Wi‑Fi，P4 由用户应用先初始化以太网或 ESP-Hosted 无线，并选择匹配的芯片修订与伴随固件。台架的配网与音频驱动属于示例应用。<code>library.properties</code> 中使用 <code>architectures=esp32</code>，发布说明单独列出已验证目标。 <a href="https://docs.arduino.cc/arduino-cli/library-specification/">Arduino 库规范</a> · <a href="https://github.com/espressif/arduino-esp32/releases/tag/4.0.0">Core 4.0.0</a> · <a href="https://github.com/espressif/arduino-esp32/blob/4.0.0/boards.txt">板型定义</a> · <a href="https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries.html">外设与联网支持</a></p>
+</section>
+
+<section id="server">
+  <div class="section-label">服务端 · Node.js</div>
+  <h2>设备接入、模型调度与运维共用一个局域网服务</h2>
+  <p>启动语音服务时会一并启动独立的 Nice Partner Agent。网关验证账号和设备，仅通过带认证的 HTTP 接口访问 Agent。Agent 单独保存长期记忆，向已安装的工具提供当前用户和设备身份。用户可以在个人控制台开启记忆并管理条目，同一账号绑定的多台设备共享。<a href="nice-partner-agent/README.md">查看 Agent 的部署方式、接口和工具示例</a></p>
+  <p>管理员在「用户账户」创建账号，再在「设备」中选择所属用户。普通用户登录 <code>/console/</code> 后能看到名下每台设备的在线状态和最近连接时间，可分别设置角色提示词、选择当前模型支持的回复音色，也可以恢复默认。设置从下一轮生效。更换角色会开启新话题，单独更换音色会保留上下文。重新分配设备时，服务会清除原用户的设置并撤销旧语音任务。<a href="nice-partner-service/README.md#用户控制台">用户控制台说明</a></p>
+  <p>在 PC 上运行 Node.js 22.13 或更新版本。一个 HTTPS 监听端口提供管理台、设备凭证配对、CA 下载和双向 WSS 音频。SQLite 保存设备、加密后的模型凭据及运维记录。设备只需知道服务器地址、设备令牌和 CA。</p>
+  <div class="grid two">
+    <article class="panel"><h3>设备首次开口</h3><p>管理员登录网页，添加一把 OpenAI 密钥，或填写兼容服务的地址、模型和密钥。首把启用的密钥自动成为默认配置，继承默认值的设备下一轮即可使用。创建设备后可复制令牌，经 Arduino 串口写入。独立的本地试音模式可以先检查录放音与网络。</p></article>
+    <article class="panel"><h3>固定密钥与显式调度池</h3><p>设备可以继承默认路由、绑定单把密钥或绑定一个池。管理员选择成员、优先级、权重和每把密钥的在途上限，可采用加权轮询或最少在途请求。不同预算或不同模型能力的密钥可以放在独立的池里。</p></article>
+    <article class="panel"><h3>限流与故障</h3><p>每轮占用一个密钥，结束、取消或断线后归还。池先选可用的最高优先级。池跳过达到并发上限的密钥。上游限流时综合池设置与 Retry-After 冷却，再允许新轮次使用该成员。只有池中首次识别明确返回 HTTP 429 才允许本轮尝试另一成员，已受理的请求和已开始的回复保持原路由。</p></article>
+    <article class="panel"><h3>问题定位</h3><p>先在设备页确认在线状态与绑定，再按设备、结果或错误码查找对话记录。每条记录提供服务端首音频、总耗时和可用的识别、对话及合成耗时。配置变更历史可以追查同时段的密钥轮换或默认路由调整。筛选结果可导出为 JSON。</p></article>
+  </div>
+  <h3>上游语音与观测边界</h3>
+  <div class="table-scroll"><table><thead><tr><th>路径</th><th>配置与行为</th></tr></thead><tbody>
+    <tr><td>本地试音</td><td>服务返回内置 PCM 语音，设备可以验证认证、播放、打断和下一轮。无需购买模型服务。</td></tr>
+    <tr><td>语音级联</td><td>同一配置提供语音识别、流式文本对话和 PCM 语音合成；可填写 OpenAI 兼容的本地或云服务。访问测试检查模型目录，对话测试覆盖完整链路。</td></tr>
+    <tr><td>OpenAI Realtime</td><td>服务端通过模型凭据建立实时会话、上传音频并接收回复，板端继续使用 NicePartner 协议。</td></tr>
+    <tr><td>运行记录</td><td>轮次和变更历史各保留最近 500 条。运维记录保存资源 ID、结果、耗时和分类错误码，音频、字幕和密钥正文留在记录之外。服务端首音频指标与板端扬声器实际发声分开测量。</td></tr>
+  </tbody></table></div>
+  <p class="source-note">启动与排查见 <a href="nice-partner-service/README.md">服务端使用说明</a>。模型能力参考 <a href="https://developers.openai.com/api/docs/guides/realtime">Realtime API</a>。</p>
+</section>
+
+<section id="protocol">
+  <div class="section-label">端到端协议</div>
+  <h2>控制消息、PCM 和轮次</h2>
+  <p>当前示例使用常驻 WSS 和 20 ms PCM 帧，通用库保留 10 ms 默认值。可选媒体分路保持原有应用接口。 <a href="#latency">查看低延迟配置、轮次顺序和对照测试</a></p>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">接口</th><th scope="col">处理</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /v1/pair/claim</code></td><td>可选设备绑定接口。服务端发放和撤销语音连接凭证，由应用的配网或应用设定工具调用。</td></tr>
+      <tr><td><code>WSS /v1/device/connect</code></td><td><code>hello</code>/<code>welcome</code> 协商版本、输入模式、音频格式和队列上限。JSON 消息使用 UTF-8，控制包带 <code>type</code>、<code>id</code>、<code>session_id</code>、<code>turn_id</code> 和 <code>body</code>。</td></tr>
+      <tr><td><code>audio.open</code> / <code>audio.end</code></td><td>打开轮次和结束录音。首版 16 kHz 单声道 PCM16LE，协商 10/20 ms 帧，末帧可短发。<code>audio.end</code> 带实际发送的 <code>last_seq</code>，无样本时终结为 <code>NoSpeech</code>。有效输入按轮次只提交一次。</td></tr>
+      <tr><td><code>reply.start</code> / <code>reply.end</code> / <code>reply.cancel</code></td><td>流绑定已认证连接、方向、轮次和播放代次，ID 在连接内各方向不复用。<code>reply.end</code> 携带媒体末帧。取消隔离旧音频与字幕，并可传已播样本和采样率，供服务端换算截断位置。取消语音不代表已执行的工具动作已撤销。</td></tr>
+      <tr><td><code>POST /v1/talk</code><br><code>GET /v1/talk/{id}</code></td><td>异步单轮测试/留言接口，接受有大小和时长上限的录音。<code>202</code> 返回任务 ID，查询结果后下载授权的音频制品。可供 Arduino 应用直接调用。</td></tr>
+      <tr><td><code>event.notification</code> / <code>tool.request</code></td><td>可选控制消息，应用显式协商后接收。工具请求带对象、参数、期限和调用 ID，应用决定是否服务，并回传结果。已有请求经 ID 去重。</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid two">
+    <article class="panel"><h3>二进制媒体 v1 草案</h3>
+      <pre><code>LE · 16 字节固定头
+u8 version | u8 type | u16 flags
+u32 stream_id | u32 seq | u32 pts_ms
+随后是协商格式的音频数据</code></pre>
+      <p>一条二进制 WSS 消息承载一帧，帧头不重复携带轮次元数据。PCM 的有效样本数由载荷长度确定。控制消息给出格式，以及流对应的播放代次。服务器按音频时钟排队，并限制乱序、过期与不合规格的帧。</p>
+    </article>
+    <article class="panel"><h3>语音轮次</h3>
+      <p><code>Idle → Starting → Listening → Waiting → Receiving → 终结</code>。每轮仅有一个处理结果，例如 <code>Completed</code>、<code>NoSpeech</code>、<code>Cancelled</code> 或 <code>Disconnected</code>。<code>Completed</code> 表示媒体接收结束，实际播放状态由独立回执确认。每轮由唯一判停方提交。</p>
+    </article>
+  </div>
+</section>
+
+<section id="latency">
+  <div class="section-label">低延迟设计</div>
+  <h2>先缩短整个语音路径，再用 UDP 压低尾延迟</h2>
+  <p><strong>VoiceStarter 使用预连接 WSS 和 20 ms PCM 帧。</strong>本地部署可用同一设备和模型对照 10 ms 帧；可选 WebRTC 另行验收。健康局域网优先减少等待、缓冲和批次。出现无线丢包或连续卡顿时，再看 UDP 媒体能否降低 p95 和 p99。Arduino 用户接口仍然是 <code>writePcm()</code>、<code>readPcm()</code> 与会话操作。</p>
+  <div class="grid two">
+    <article class="panel">
+      <h3>首版 · 优化 WSS</h3>
+      <p>认证后预连服务器。按下说话就分帧边说边传，松开立即提交。当底层支持时对最终 TCP 套接字启用 <code>TCP_NODELAY</code>，使用二进制帧，避免 JSON Base64、按句上传或等整段回复。首版只用一条常驻 WSS。若测到媒体积压明显拖延取消消息，再试控制、媒体分别使用两条预连接的 WSS。</p>
+    </article>
+    <article class="panel">
+      <h3>可选 · 局域网直连 WebRTC</h3>
+      <p>为实测验证过的板型提供可选适配器。WSS 提供可靠信令和控制，绑定设备会话与 DTLS 指纹。双向语音走设备至同一局域网网关的 Opus/SRTP 媒体通道。优先使用已建立的 UDP 路径，以播放期限处理丢包和乱序。保留 WSS 回退，按轮次切换。记录实际选中 UDP、TURN 还是 TCP 中继，按传输路径分别验收。</p>
+    </article>
+  </div>
+  <p class="note">TCP 对已写入的字节保持按序交付。即便分离控制连接，媒体连接仍可能因重传而产生队头阻塞。UDP 方案使用标准 WebRTC 与 DTLS-SRTP。乐鑫 ESP-IDF 方案已有 S31/P4 依据。将它作为 Arduino 扩展发布前，需分别验证编译、内存、回声与实时表现。<a href="https://www.rfc-editor.org/rfc/rfc9293.html#section-2.2">TCP</a> · <a href="https://www.rfc-editor.org/rfc/rfc5764.html">DTLS-SRTP</a> · <a href="https://www.rfc-editor.org/rfc/rfc8835.html">WebRTC 传输</a> · <a href="https://github.com/espressif/esp-webrtc-solution/releases/tag/v1.3.0">乐鑫芯片支持</a></p>
+
+  <h3>每一段怎么减延迟</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">阶段</th><th scope="col">首选做法</th><th scope="col">起始参数与取舍</th></tr></thead>
+    <tbody>
+      <tr><td>采集与打包</td><td>应用保持录音路径就绪，交给库后按帧发送。每帧预分配并有界，UI 更新独立。</td><td>示例采用 20 ms，库支持 10 ms 与 20 ms。16 kHz 单声道时分别是 160 和 320 个样本。双工 10 ms 会将应用层媒体帧从约 100 增至约 200 个/秒，检查两块板的 CPU、内存和无线重传。</td></tr>
+      <tr><td>网络与播放</td><td>网络任务不等 UI。上行与下行各有缓冲上限。回复按序播放，取消后清空旧轮采样；播放回执记录 DMA 实际送出的语音。</td><td>VoiceStarter 的接收环可容纳 640 ms 语音，服务器最多提前发送 480 ms。默认备足 400 ms 采样后开播；已合成的音频可以提前送达，短回复收到末帧即可播放。慢上游在等候约 420 ms 后可用已到的至少 45 ms 采样起播。串口报告欠载次数、最长空档和启动等待，管理台记录发送帧间隔及 PCM 准备等待。</td></tr>
+      <tr><td>判停与首段内容</td><td>按键模式在松开时明确结束。免按键模式选择应用 VAD 或模型 VAD 作为最终判停者。ASR 边说边跑，服务器尽早准备提供商连接。只有已判定的一轮才启动正式回答。</td><td>对免按键模式分组试 200、350、500 ms 静音阈值，结合中文停顿、尾字截断和误结束率选值。减少首句长度可让级联 TTS 更早播出。语音模型直接产出第一段音频时，相同样本另测一组。</td></tr>
+      <tr><td>播报与插话</td><td>首段音频合成或收到后边到边播。应用检测到用户按键或经 AEC 处理后确认有人插话时，使旧播放失效，唤醒音频任务立即停止旧 I²S/DMA 输出。取消消息异步发送。</td><td>应用调用 <code>cancelTurn(handle)</code>，库同步失效旧代次并清理队列。服务端按适配器能力取消或截断模型回答。屏幕更新或播放结束通知都不阻塞起播。</td></tr>
+    </tbody>
+  </table></div>
+  <p class="source-note">技术依据 <a href="https://docs.espressif.com/projects/esp-idf/en/latest/esp32s31/api-guides/lwip.html">S31 lwIP</a> · <a href="https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s31/api-guides/wifi-driver/wifi-performance-and-power-save.html">Wi-Fi 省电与延迟</a> · <a href="https://www.rfc-editor.org/rfc/rfc7587.html">RTP Opus 帧长、48 kHz RTP 时钟、FEC</a> · <a href="https://developers.openai.com/api/docs/guides/realtime-vad">参考 VAD</a></p>
+  <p>P4 有线以太网适合作为基准。S31 原生 Wi‑Fi 和 P4 ESP-Hosted 分开测。常供电设备可让应用对关闭 Wi‑Fi Modem-sleep 做 A/B，并记录能耗和共存行为。服务器、设备都优先使用同一局域网的一次媒体跳转。模型使用云服务时单独记录出网 RTT 和首包时间。</p>
+
+  <h3>控制与媒体分路后的时序规则</h3>
+  <ol class="bullets">
+    <li><strong>开始。</strong>已授权 WSS 内顺序发 <code>audio.open</code> 与本轮音频。每轮由库先分配 ID，采集无需等第二次网络确认。控制与媒体分路时必须在开播前建立认证的流映射，对先到媒体只做短暂限量暂存，映射失败即丢弃。</li>
+    <li><strong>结束。</strong><code>audio.end</code> 带最后一个序号。分路时先收齐到该位置或到达短截止时间，再提交给语音后端。缺帧按适配器规则处理，迟到的上一轮音频丢弃。WSS 同通道延续原有顺序交付。</li>
+    <li><strong>取消。</strong>幂等取消请求绑定会话、轮次、回复和播放代次，可附已经实际播出的样本数。RTC 适配器需能把接收媒体可靠映射到播放代次，并通过迟到、重放和流切换测试再开放。回退或重连在新轮次采用新媒体路径。</li>
+  </ol>
+
+  <h3>怎么判定哪个协议更快</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">指标</th><th scope="col">测试方法</th><th scope="col">首轮验收目标</th></tr></thead>
+    <tbody>
+      <tr><td>纯传输与音频管线</td><td>局域网回环网关直接流式回传固定测试音频，记录板端采集至真实扬声器输出，排除 ASR、模型和 TTS。用音频回环校准实际播放。</td><td>暖连接健康 Wi‑Fi 回环 p95 ≤80 ms 作为工程目标。同步记录丢帧、欠载和 p99。与有线基线比较。</td></tr>
+      <tr><td>真实对话首声</td><td>以松开按键或标注的语音末尾为起点，计到第一段实际播出的回答，排除提示音。区分判停、模型首音频、网络队列和真实播放时刻。</td><td>同一模型、同一提示与样本量，分别报告暖机、冷启及重连的 p50/p95/p99。不同服务模式和模型配置分别报告。</td></tr>
+      <tr><td>插话到静音</td><td>从实际输入事件到最后一个旧音频样本停止，采用同设备时钟或外部采样。同步检查错误切断、旧帧重放与下轮就绪。</td><td>按键取消 p95 ≤50 ms 作为目标。声学插话分别测“人声起点到确认”和“确认到实际停声”，报告两段与总时延的 p50/p95。同步统计漏打断、误打断和新话首字截断。已取消轮次的迟到数据不应启动新播放。</td></tr>
+    </tbody>
+  </table></div>
+  <p>每块板每项对照至少收集 100 个有效样本，定稿 p99 用至少 1,000 个样本，并另报失败率和超时。依次测正常网络、随机丢包 1%/3%、突发丢包、抖动及并发 UI 负载。设备和服务器用各自单调时钟测本地段，按轮次关联，避免直接相减未同步的时钟。优先选 p95/p99 更低且语音截断、耗电和内存满足要求的组合，再把它设成板型推荐配置。此处数值为设计目标，当前暂无实机结果。 <a href="https://www.w3.org/TR/webrtc-stats/">WebRTC 统计指标</a> · <a href="https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s31/api-reference/system/esp_timer.html">设备单调计时</a></p>
+</section>
+
+<section id="experience">
+  <div class="section-label">交互体验</div>
+  <h2>用户始终知道何时能说、何时能打断</h2>
+  <p>设备要及时收进第一句话，让用户随时停下播报，并在故障后给出明确的恢复方式。语音库提供相应接口，逐项用实际场景验收。按键、提示音、灯光和 <a href="#app-integration">NICE_GFX 界面</a>仍由应用决定，可采用各自的交互风格。</p>
+  <div class="grid three">
+    <article class="panel"><h3>收音从设备端开始</h3><p>已准备好的设备在按键之后立即给反馈并开始接收样本。明确区分本地可录、正在上传和服务器已接收。“正在听”以应用实际接收采样为准。</p></article>
+    <article class="panel"><h3>打断先停旧声音</h3><p>每轮采集和播放都有独立标识。按键取消后由应用音频任务先停止旧声音，再继续新轮。网络确认、模型取消和界面更新各自处理。</p></article>
+    <article class="panel"><h3>反馈跟着实际进度</h3><p>第一帧可读、扬声器实际出声、服务器生成完毕、设备播放结束是不同事件。等待提示独立计时，后台任务进度来自明确的服务端状态。</p></article>
+  </div>
+
+  <h3>从首次连接到一次完整对话</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">场景</th><th scope="col">语音库或服务器给的信号</th><th scope="col">应用采用的体验与例外处理</th></tr></thead>
+    <tbody>
+      <tr><td>首次连接</td><td>区分未配置、连接中、认证失败、已连接和语音服务未就绪。错误含原因类别及能否重试。</td><td>建议提供一次试连和试录。没连上时，给出一个可执行的下一步，例如检查网络、重新绑定或更新凭证。无屏设备可用简单灯态或串口诊断。</td></tr>
+      <tr><td>按下与开口</td><td>一轮从取得有效轮次句柄开始。第一段样本一旦接收即可报告本地收音，服务器确认作为独立事件。</td><td>已准备好的按键模式先给轻量反馈，用户不用等远端确认才开口。提示音和触觉均可选，提示音避免遮盖起始音节。允许用户松开提交或直接取消。</td></tr>
+      <tr><td>等待回复</td><td>发送结束后区分已提交、模型生成中、等待工具、超时。模型的第一段内容到达时立即交给播放队列。</td><td>短等待维持状态即可。可从 600–800 ms 开始试延迟提示，避免每轮都响。等待较久时给出确切状态和取消入口。无有效语音时提示重试一次。</td></tr>
+      <tr><td>开始播报</td><td><code>AudioReady</code> 表示可读音频。可选应用播放回执确认开始及结束，服务端 <code>reply.end</code> 表示数据结束。</td><td>动画、音量和字幕由应用驱动。启用了播放回执时，按硬件进度切换“播报中”。有时间标记的字幕对齐播放，没有时间标记时按稳定语句更新。</td></tr>
+      <tr><td>插话与连按</td><td>取消先使旧代次失效。旧录音、旧字幕和迟到媒体均按标识拒收。开始第二轮采用独立句柄。</td><td>应用先停止并清空硬件播放再启动新轮。半双工可用按键打断，全双工按实测通过的 AEC/VAD 配置启用声学打断。</td></tr>
+      <tr><td>静音与断线</td><td>输入静音时关闭该轮写入并清除未发送音频。断线终结当轮，恢复连接后等待用户发起下一轮。</td><td>应用实际停麦并清空唤醒缓存。区分未提交、服务器已确认和确认丢失后结果未知。重连后可提示重说。结果未知的动作先查原请求状态，再决定是否重试。</td></tr>
+      <tr><td>后台任务与动作</td><td>区分等待确认、已提交、已完成、失败和未知结果。确认请求有调用 ID、对象、动作摘要和时效。</td><td>发信、控制家居等动作按授权确认。只有实际得到执行结果才播报成功。异步结果可由应用选择弹出、播报或静默保留。</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>声学和反馈细节</h3>
+  <div class="grid two">
+    <article class="panel"><h3>把首字、尾字和回声当成质量指标</h3><p>应用校准采集增益并检测削波。唤醒或 VAD 需要的短前滚缓冲仅在启用本地监听时保存在 RAM，上传需从用户允许的边界开始。录音静音即清前滚。全双工时给 AEC 同步的实际扬声器参考，包含增益、重采样和本地提示音之后的播放样本。按不同音量、距离、风扇噪声和双讲验收。</p></article>
+    <article class="panel"><h3>短语先到，中文可读可听</h3><p>级联 TTS 在稳定短语边界启动合成，数字、单位、日期和人名保持完整。服务器保存最终文本。应用可合并部分字幕、节制重绘并保留完整 UTF‑8 文本。状态可同时用文本、图标、灯态或音效表达，由具体项目选择。</p></article>
+  </div>
+  <p class="source-note">设计参考 <a href="#ref-ha">Voice PE 的隐私和状态提示</a> · <a href="https://docs.espressif.com/projects/esp-sr/en/latest/esp32p4/audio_front_end/README.html">乐鑫 P4 音频前端</a> · <a href="https://developers.openai.com/api/docs/guides/realtime-conversations#interruption-and-truncation">实时模型打断与截断</a></p>
+
+  <h3>体验验收按场景进行</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">验收</th><th scope="col">首轮目标或检查</th></tr></thead>
+    <tbody>
+      <tr><td>首次使用和恢复</td><td>S31、P4 从清配置到首次实际播报，记录用时及失败类别。配错地址、证书失效和断网都应有可恢复路径。</td></tr>
+      <tr><td>立即开口与反馈</td><td>暖连接按键到本地收音和状态反馈 p95 ≤100 ms 为设计目标。用短句、立即开口、自然停顿和尾字轻声验证截断及误判。</td></tr>
+      <tr><td>取消后接下一轮</td><td>旧声音停止目标沿用 <a href="#latency">低延迟验收</a>。暖连接取消后下一轮可录 p95 ≤150 ms 为初始目标。测试 UI 卡顿、DMA 已排队和连续按键，检查旧语音、旧字幕与旧动作不会接到新一轮。</td></tr>
+      <tr><td>可懂度与稳定性</td><td>测试安静、典型桌面噪声、不同距离/音量和自身播报回声。记录首尾字截断、误打断、跌音和正常轮次完成率。失败和超时计入报告。</td></tr>
+      <tr><td>共享、静音和出错</td><td>验证静音时无新音频上传。区分确认、执行、失败及重连。把回复延迟、事件队列耗尽和网络重复包作为自动化故障用例。</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">以上数值是设计验收目标。先确保两个目标芯片都能完整开口、取消和恢复，再调整 VAD、提示节奏和音质。唤醒、跟问和声学插话的端到端流程见 <a href="#hands-free">VoiceStarter 免按键模式</a>。真实首声、音频回环和模型提供方的指标按 <a href="#latency">低延迟设计</a>分别报告。</p>
+</section>
+
+<section id="example">
+  <div class="section-label">完整参考示例</div>
+  <h2>VoiceStarter · 烧录后能完成一次真实对话</h2>
+  <p><strong>交付一份可从 Arduino IDE「示例」打开的无屏草图，加一套可在同一局域网启动的 Node.js 服务与管理台。</strong>M1 演示试音、连线、按住说话、听到回复、按键打断和断线恢复。M2 用同一个草图加入<a href="#hands-free">唤醒词、语音插话和连续追问</a>。草图实现音频驱动、按键和反馈，直接使用公开的 NicePartner API。用户可从这份草图复制自己的项目，再将反馈交给 NICE_GFX 或其他 Arduino 库。</p>
+  <div class="grid two">
+    <article class="panel"><h3>诊断模式（Fixture）</h3><p>服务端先检查收到的样本数和音频电平，再返回明确标注的固定回复，以验证认证、录放音和取消。诊断只采集必要指标，无须模型密钥，支持空录音、延时和断线测试。局域网音频回环另用于测纯传输时延。</p></article>
+    <article class="panel"><h3>真实对话模式（Live）</h3><p>在网页配置语音识别、流式文本模型与语音合成，或者选择实时模式。模型密钥只保存在服务器。提供商报错时明确报告原因，模式切换由用户显式选择。</p></article>
+  </div>
+
+  <h3>同一个草图，两块首发参考板</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">板卡</th><th scope="col">语音与按键</th><th scope="col">联网与构建验收</th></tr></thead>
+    <tbody>
+      <tr><td>ESP32-S31-Korvo-1 V1.1</td><td>使用板载 ES8389 和麦克风，以乐鑫 BSP 的音频初始化为起点，在实板核对 I²S 时钟、槽位、声道和功放启停。PLAY 功能键用作按住说话，按 ADC 阈值校准和消抖结果验收。</td><td>原生 Wi‑Fi 连接 PC 所在 LAN。对 ESP32-S31 编译配置做真机收音、采样率转换、扬声器输出、断线恢复和连按测试。</td></tr>
+      <tr><td>ESP32-P4-Function-EV-Board v1.5.2</td><td>使用板载 ES8311 与麦克风，连接板卡支持的扬声器。首选经板级确认的安全 GPIO 外接按键，串口触发作诊断备用。保留 BOOT/RESET 的下载功能。</td><td>优先用板载 RJ45 作为可重复的有线基准。P4 无线配置另外验证 ESP-Hosted 与伴随芯片固件。Arduino 构建记录真实芯片修订和所用引脚方案。</td></tr>
+    </tbody>
+  </table></div>
+  <p>接线清单包括 USB 数据线、匹配的扬声器，以及 P4 使用的网线和外接按键。P4 构建以实际芯片修订为准。开发板资料确定硬件条件，具体 codec 适配仍须在 Arduino-ESP32 4.0.0 上编译和实测。</p>
+  <p class="source-note">参考板和构建资料 <a href="https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp32-s31-korvo-1/user_guide.html">S31 Korvo-1 V1.1</a> · <a href="https://github.com/espressif/esp-bsp/blob/master/bsp/esp32_s31_korvo_1/src/bsp_audio.c">S31 官方音频 BSP</a> · <a href="https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4-function-ev-board/user_guide.html">P4 Function-EV v1.5.2</a> · <a href="https://docs.arduino.cc/arduino-cli/sketch-project-file/">Arduino 构建配置</a></p>
+
+  <h3>第一次用设备开口</h3>
+  <ol class="bullets">
+    <li><strong>启动服务器。</strong>在服务端目录运行 <code>npm ci</code> 和 <code>npm start</code>。用首次生成的管理密码登录网页，按需添加模型密钥。用同网段电脑先做健康检查。局域网连接使用可验证的 WSS，开发证书的主机名或 IP 与设备地址匹配。</li>
+    <li><strong>获得设备凭证并烧录。</strong>按板型安装库 ZIP，选择 <code>VoiceStarter</code> 草图及构建配置。首次可经本机 USB 串口录入服务地址、信任根、设备凭证和所需 Wi‑Fi 设置，草图保存设备设置。诊断显示阶段与原因，输入流程不回显密钥。</li>
+    <li><strong>先试麦克风和扬声器。</strong>在未开启对话时可用串口播放本地测试音，再短录短播。录音只留在 RAM，试音结束后清空。串口显示麦克风电平与削波情况。连接已认证、音频准备完成、所选服务可用时显示“就绪”。</li>
+    <li><strong>先跑诊断，再做真实对话。</strong>在 Fixture 模式按住说几句话，松开后应听到固定回复。改用 Live 模式，说“用一句话讲一个关于咖啡的小知识”，听回复后追问“再短一点”。随后在播报中按下，旧声音停止后接同一次按住说出的新问题。最后拔网线或断开 Wi‑Fi，恢复后重新按住，确认下一轮仍能正常回答。</li>
+  </ol>
+  <div class="callout"><strong>操作要一致</strong>　空闲按下开始收音，松开提交。等待或播报时再次按下，先取消旧轮并清空旧播放，再用同一次按住动作开启新轮。短按或无有效音频提示重说。断网、鉴权失败和上游超时分别提示，恢复后等待用户重新开口。提示音可关闭，首个音节所在的采样窗口保持清晰。</div>
+  <p>串口状态按“未配置 → 正在连接 → 就绪 → 正在听 → 正在等待 → 正在播报”提示。以收到首个采样块表示正在听，以 DMA 实际播放进度表示正在播报，旧轮音频播放结束或清空后才回到就绪。等待提示在首帧已到或轮次取消时立即撤销。静音时清空本地输入缓存及未发音频，解除静音后由一次新的按键动作开始收音。</p>
+
+  <h3>参考程序如何组合</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">执行位置</th><th scope="col">职责与关键顺序</th></tr></thead>
+    <tbody>
+      <tr><td>草图的控制任务</td><td>去抖，处理按键和设置。就绪后 <code>startTurn()</code> 取得句柄。松开时限时等待采集任务交接最后样本，再调用 <code>endTurn(handle)</code>。打断时调用 <code>cancelTurn(handle)</code>，收到音频任务清空旧播放的确认后，若同一次按键仍按住则开启新轮。</td></tr>
+      <tr><td>草图的音频任务</td><td>按板型选择麦克风声道并转换为 16 kHz 单声道，调用 <code>writePcm(handle, …)</code>，以单声道样本计数。回放任务消费 <code>readPcm()</code>，负责代次检查与 DMA 清理，以 <code>reportPlayback()</code> 报告实际进度。功放在音频时钟稳定后开启，音量和 codec 操作都在草图。</td></tr>
+      <tr><td>库的网络任务</td><td>处理 TLS、WSS、轮次、入站媒体和断线，异步生成事件。草图控制任务通过 <code>poll()</code> 与快照读取状态，事件派发不挡录放音或取消。</td></tr>
+      <tr><td>服务器参考配置</td><td>接收 PCM、生成字幕与回复、流式返回音频。按连接与轮次记录就绪、提交、首个有效回复和结束。采集和回放使用同一套控制协议，诊断和真实对话共享入口。</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>示例源码与启动入口</h3>
+  <pre><code>nice-partner-library\examples\VoiceStarter\
+  VoiceStarter.ino         Arduino IDE 示例入口
+  BoardOptions.h           按键、唤醒模型和音频前端选项
+  src\                     板级音频和本地语音前端
+nice-partner-library\extras\
+  pack_wake_model.py       为两个 Arduino 目标打包自定义唤醒模型
+nice-partner-service\
+  src\                     Node.js 服务、模型协议及调度
+  public\                  Web 管理台
+  test\                    局域网对话与管理回归</code></pre>
+  <p class="source-note">查看 <a href="nice-partner-library/examples/VoiceStarter/README.md">VoiceStarter 接线与烧录说明</a> · <a href="nice-partner-service/README.md">服务器启动和模型配置</a>。</p>
+  <p>仓库的 Arduino CLI 构建配置引用本地库并锁定依赖。发布时另在干净环境从实际 ZIP 安装，用 Arduino IDE 的示例菜单独立验证。无板卡的回归用合成 PCM 走完协议，实板以本地试音和 Fixture 验证声学、录放音与网络，最后用 Live 验证模型链路。诊断将各阶段单独报告，首次配置失败时给出可执行的修复提示。</p>
+
+  <h3>按键示例发布门槛（M1）</h3>
+  <div class="grid two">
+    <article class="panel"><h3>首次使用</h3><p>找两位未见过项目的试用者，按步骤分别完成 S31 和 P4 的首次播报。记录准备到首声的用时和卡点，修正会让用户翻源码才能排查的问题。Fixture 应不配置模型密钥即可走通。Live 应有一套可按文档复现的模型配置。</p></article>
+    <article class="panel"><h3>交互与恢复</h3><p>覆盖按下即开口、空录音、等待、打断再开口、按键连击、静音和断线。验证 UI 停顿时仍能取消。用板载输出实测首声与停声，确认旧音频、旧字幕和旧动作均不会串到下一轮。时延沿用 <a href="#latency">低延迟验收</a>，行为沿用 <a href="#experience">交互验收</a>。</p></article>
+  </div>
+
+  <h3 id="hands-free">VoiceStarter 免按键模式（M2）</h3>
+  <p>Korvo 示例在 I²S 收发 DMA 完成时按样本块配对麦克风与扬声器参考，用实际播放的声音估计回声。确认插话后立即停掉旧回复，并发送此前缓存的语音。通常保留最近 1.28 秒，检测到更早的独立人声时扩大到 1.536 秒。追问窗口从实际播完起算 8 秒，设备先观察一段安静，再确认新的人声。</p>
+  <p>VoiceStarter 默认启用连续对话，可说“Hi, ESP”后提问。用户可经串口切换按键、唤醒后单轮或免按键连续对话，示例回显当前模式、唤醒词和音频前端状态。两种模式共用 Fixture 和 Live 的服务器配置。Live 演示中，将唤醒词和“讲个机器人的短故事”连着说，听完后直接问“后来呢？”，再在第二次播报中说“换个讲猫的”，确认设备停声并完整接住新话。</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">用户动作</th><th scope="col">设备行为</th></tr></thead>
+    <tbody>
+      <tr><td>说唤醒词，紧接着提问</td><td>待机时在板上检测唤醒，麦克风音频留在本机。唤醒后立即开轮，按样本位置接入允许上传的短缓存，保住紧跟的首字。适配器用检测器标记或实板测定的唤醒结束边界过滤前段音频。唤醒后未开口则超时回待机。</td></tr>
+      <tr><td>说话中停顿，再把句子说完</td><td>按板型调校本地语音活动检测（VAD），短停顿时继续听。在静音达到选定阈值后提交一次，并把最后一个语音块纳入同一轮。首版免按键示例由本地提交，服务端不会同时自动提交。</td></tr>
+      <tr><td>等回复或播报时说新问题</td><td>本地确认用户开口。播报时基于与麦克风对齐的实际扬声器参考做回声消除（AEC），再用连续语音帧确认，过滤回声和瞬态噪音。立即取消旧轮并让音频任务停掉旧 DMA。清理确认后，以新轮次提交缓存内的新话开头，再接实时样本。取消不等待网络回执。</td></tr>
+      <tr><td>听完后接着问</td><td>连续模式从最后一段声音实际播完起打开短时追问窗口，首测 8 秒，可调。窗口内经 VAD 开启新轮，沿用当前对话上下文。超时或退出会话后回到待唤醒。单轮模式播完即回待唤醒。</td></tr>
+      <tr><td>静音或遇到断网</td><td>显示当前状态，结束追问窗口并清除录音缓存。静音期间停止检测和上传。解除静音或重连后，回到待唤醒或按键就绪。界面反馈由草图提供，可用串口或外接界面。</td></tr>
+    </tbody>
+  </table></div>
+  <p>等待、播报和追问期间，检测器只保留有界的本地短缓存。确认触发后，才把属于新话的音频交给新轮。旧音频停声后，示例通过 <code>reportPlayback()</code> 报告最终已播位置。服务器接收下一轮 PCM 的同时更新上下文。支持音文对齐时精确截断。只能定位到短语时，保留完整已播短语并标记回答已中断。后续回答沿用同一对话，迟到音频和字幕按旧轮丢弃。</p>
+  <div class="grid two">
+    <article class="panel"><h4>装配与更换唤醒词</h4><p>内置 “Hi, ESP” 的 WakeNet9 模型随固件上传。自定义唤醒词可从已训练的兼容模型目录打包写入两板的外部模型分区。示例配置记录模型、目标芯片、识别语言和资源需求，更换后可本地试唤醒。板级音频适配与模型由草图加载。外部 AFE、唤醒模型和模型分区单独配置，NicePartner 继续通过现有 PCM 和轮次 API 工作。</p></article>
+    <article class="panel"><h4>板型与模型</h4><p>P4 Function-EV 和 S31 Korvo-1 的按键及免按键模式均通过 Arduino IDE 或 Arduino CLI 编译 VoiceStarter。P4 使用目标板包的 ESP-SR；S31 使用匹配 Arduino-ESP32 4.0.0 ABI 的目标库。使用两块实板分别校准播放参考、误唤醒和插话灵敏度。详见 <a href="nice-partner-library/examples/VoiceStarter/README.md">板型配置</a>。</p></article>
+  </div>
+  <p class="source-note">板端音频前端与模型资料 <a href="https://docs.espressif.com/projects/esp-sr/en/latest/esp32s31/audio_front_end/README.html">ESP-SR S31 AFE</a> · <a href="https://docs.espressif.com/projects/esp-sr/en/latest/esp32p4/audio_front_end/README.html">ESP-SR P4 AFE</a> · <a href="https://docs.espressif.com/projects/esp-sr/en/latest/esp32p4/wake_word_engine/ESP_Wake_Words_Customization.html">WakeNet 定制流程</a> · <a href="https://github.com/espressif/arduino-esp32/blob/4.0.0/libraries/ESP_SR/src/ESP_SR.h#L9">Arduino 内置 ESP_SR</a></p>
+  <p class="note"><strong>双板验收。</strong>以 Fixture 重现播报、插话和断线，再用 Live 验证上下文追问。覆盖唤醒词连读、自然停顿、轻声尾字、设备自己出声、背景电视、不同音量下的真人插话、追问超时、静音和断网。分别记录漏唤醒、误唤醒、误打断、首尾字截断和语音起点到实际停声的时延。只有通过对应测试的板型配置才标记支持免按键连续对话。</p>
+</section>
+
+<section id="app-integration">
+  <div class="section-label">应用组合</div>
+  <h2>用户用 NICE_GFX 和其他库打造自己的设备</h2>
+  <p>应用可单独安装 <code>E:\nice_gfx\nice_gfx</code> 中的 Arduino 图形库，或使用 Studio 生成的 <code>ui.h</code>。应用在 UI 任务把语音状态、字幕和错误绑定到自己的控件 ID，再由 <code>nice_gfx::htmlui::View</code> 渲染。手势、按钮或本地唤醒也由应用处理，最终都调用同一组语音接口。NicePartner 库的依赖声明与公开头文件均无 NICE_GFX。</p>
+  <div class="diagram" aria-label="用户应用将语音事件和自定义界面连接起来">
+    <div class="node"><strong>语音库</strong><span>状态、字幕、播放复位和错误</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node"><strong>用户应用状态</strong><span>保留完整字幕，合并局部更新，实现产品交互</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node"><strong>NICE_GFX View</strong><span>用 setText / setValue 等更新自己的界面</span></div>
+  </div>
+  <ul class="bullets">
+    <li><strong>无屏语音盒</strong>用物理按键开始和停止，状态通过串口查看，麦克风和声卡由应用驱动。</li>
+    <li><strong>桌面伙伴</strong>用自身的图形、表情和字幕展示聆听或播报状态。触控反馈和界面动画可独立更换。</li>
+    <li><strong>有外设的设备</strong>由应用选择相机、传感器或继电器库。可选择接收服务器工具请求并在本地授权后实现动作。</li>
+  </ul>
+  <div class="callout"><strong>状态交接</strong>　UI 在自己的任务刷新。后台接收的短状态可经 NICE_GFX 的 <code>FreeRtosDataBridge</code> 通知 UI。完整 UTF-8 字幕放在应用状态中，避免固定长度消息截断中文。应用按需准备覆盖动态字幕的字库。 <a href="#ref-local-gfx">本机参考文件</a></div>
+</section>
+<section id="security">
+  <div class="section-label">权限与隐私</div>
+  <h2>设备库和应用分别管理自己的权限</h2>
+  <div class="grid two">
+    <article class="panel"><h3>设备与网络</h3><p>库通过 TLS 验证服务器，拒绝无效凭证。服务器负责设备凭证的撤销、轮换和限速。用户应用负责网络接入、持久化凭证与设备固件更新。</p></article>
+    <article class="panel"><h3>收音与留存</h3><p>库在活动轮次传输录音。免按键模式的待机检测和未获准上传的短缓存留在板端 RAM。应用提示当前收音状态并实现物理或软件静音。服务器默认只处理本轮所需音频。应用可向用户显示当前是局域网主机本地处理，还是经网关转送云模型。选用云回退之前需要在配置中明确授权。按策略控制转写留存、导出和删除。</p></article>
+    <article class="panel"><h3>工具边界</h3><p>设备库传递有权限的工具事件。服务器或用户应用注册动作并校验参数。确认通过结构化选择 ID、动作摘要和有效期实现，防止重复执行。</p></article>
+    <article class="panel"><h3>故障与诊断</h3><p>默认日志只记录连接、时延、缓冲和错误码。发生断线、超时或授权撤销时通知应用，清理本轮音频，保留下一轮重试所需的连接状态。</p></article>
+  </div>
+</section>
+
+<section id="delivery">
+  <div class="section-label">阶段与验收</div>
+  <h2>先发布一个可以直接安装的 Arduino 库</h2>
+  <div class="grid three">
+    <article class="panel"><h3>M1 · 基础语音库</h3><p>实现 ZIP 库、WSS、PCM、按键轮次、状态回调、取消与回连。交付可在同一局域网运行的 Node.js 语音服务和 <a href="#example">VoiceStarter 完整示例</a>，用 S31/P4 实板验收诊断和真实对话。</p></article>
+    <article class="panel"><h3>M2 · 免按键对话</h3><p>交付 <a href="#hands-free">VoiceStarter 免按键模式</a>，涵盖预置与可替换的唤醒模型、自动判停、声学打断和连续追问。两块参考板分别验收。以相同硬件和服务对比 WSS 与可选 WebRTC。增加服务器语音设置和通知，界面由应用工程组合。</p></article>
+    <article class="panel"><h3>M3 · 管理与运维</h3><p>验收管理台的设备配对与撤销、默认与固定密钥、多密钥池的故障冷却、按轮追踪和配置变更记录。用模拟上游重放限流、取消及部分输出，验证不会重复执行已受理的语音请求。</p></article>
+  </div>
+  <h3>发布门槛</h3>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">检查</th><th scope="col">通过条件</th></tr></thead>
+    <tbody>
+      <tr><td>安装与编译</td><td>Arduino IDE ZIP 安装、Arduino CLI 双目标编译、最小草图只包含 NicePartner 与所需音频/网络适配。P4 记录芯片修订及所用以太网或 ESP-Hosted 配置。</td></tr>
+      <tr><td>语音闭环</td><td>两个目标均从清配置开始，分别完成 <a href="#example">VoiceStarter 的诊断和真实对话</a>。按 <a href="#latency">低延迟验收</a> 分开统计回环、真实首声和取消，并记录掉音、耗电和内存水位。</td></tr>
+      <tr><td>取消及重连</td><td>自动化注入网络断开、超时、队列满和迟到回复。分别暂停旧采集任务、DMA 写入前的播放任务及 UI <code>poll()</code>，取消后保持静音与正确轮次。重要状态从事件或快照恢复。参考 <a href="#experience">体验验收</a>。</td></tr>
+      <tr><td>免按键对话（M2）</td><td>S31 与 P4 各自完成 <a href="#hands-free">唤醒接首句、自动判停、声学插话和连续追问</a>。在回声及背景噪音下记录误触发与时延。发布说明列出通过验收的板型、前端组件版本和模式。</td></tr>
+      <tr><td>多应用复用</td><td>用同一个库 ZIP 验证无屏草图与独立的应用接入夹具。两者复用相同的语音事件，音频驱动、按键和交互逻辑可各自替换。</td></tr>
+    </tbody>
+  </table></div>
+  <h3>本地项目目录</h3>
+  <pre><code>E:\nice-partner\
+  index.html                         总体设计
+  nice-partner-library\
+    library.properties               Arduino 库元数据
+    src\NicePartner.h                公共接口
+    examples\VoiceStarter\           无屏语音示例
+    extras\                          模型打包与分发说明
+  nice-partner-service\
+    package.json                     Node.js 安装及启动配置
+    src\                             局域网语音网关和持久化
+    public\                          Web 管理台
+    test\                            接口和协议回归测试
+  nice-partner-agent\
+    src\                             个人记忆、工具注册及 HTTP 接口
+    test\                            记忆持久化与工具调度测试</code></pre>
+  <p>当前源码和使用说明见 <a href="nice-partner-library/README.md">Arduino 库</a> 和 <a href="nice-partner-service/README.md">服务器</a>。表中的声学和延迟目标需用指定板卡实测。</p>
+</section>
+
+<section id="references">
+  <div class="section-label">参考来源</div>
+  <h2>上游实现与边界</h2>
+  <ul class="sources">
+    <li id="ref-muse"><strong>Meta Muse Gadget SDK</strong> 板级设置、语音留言与实验性实时通话、设备注册、WASM、局域网扩展。SDK 源代码和个人 Gadget Token 适用不同条款。<br><a href="https://github.com/facebookincubator/muse-gadget-sdk/blob/main/esp32/README.md">ESP32 文档</a> · <a href="https://github.com/facebookincubator/muse-gadget-sdk/blob/main/esp32/AGENTS.md#live-voice-calls-experimental">实时通话</a> · <a href="https://github.com/facebookincubator/muse-gadget-sdk/blob/main/protocols/DEVICE.md">设备能力协议</a> · <a href="https://github.com/facebookincubator/muse-gadget-sdk/blob/main/esp32/components/muse_apps/sdk/README.md">WASM SDK</a> · <a href="https://gadgets.muse.ai/sdk-terms">Token 条款</a></li>
+    <li id="ref-xiaozhi"><strong>小智 AI</strong> 板端唤醒、离线指令、Opus 对话、设备 MCP、可自部署后端。代码和版本须分别检查。<br><a href="https://github.com/78/xiaozhi-esp32/blob/main/README_zh.md">固件</a> · <a href="https://github.com/78/xiaozhi-esp32/blob/main/docs/websocket.md">WebSocket</a> · <a href="https://github.com/78/xiaozhi-esp32/blob/main/docs/mqtt-udp.md">MQTT + UDP</a> · <a href="https://github.com/78/xiaozhi-esp32/blob/main/docs/mcp-protocol.md">MCP</a> · <a href="https://github.com/xinnan-tech/xiaozhi-esp32-server">社区后端</a></li>
+    <li id="ref-elato"><strong>ElatoAI</strong> 多模型、实时语音、角色和声线、Arduino 终端、WebSocket 中继及后台管理。<br><a href="https://github.com/akdeb/ElatoAI">项目源码</a> · <a href="https://github.com/akdeb/OpenToys">OpenToys 本地宿主</a> · <a href="https://www.assemblyai.com/docs/getting-started/end-to-end-examples/realtime-esp32">AssemblyAI 语音接入实例</a></li>
+    <li id="ref-ha"><strong>Home Assistant Voice PE</strong> 本地唤醒、音频前端、物理静音、旋钮和灯环、播报、计时、语音控制家庭，主机端运行语音管线。<br><a href="https://www.home-assistant.io/voice-pe/">产品与硬件</a> · <a href="https://github.com/esphome/home-assistant-voice-pe/blob/dev/home-assistant-voice.yaml">固件配置</a> · <a href="https://github.com/esphome/home-assistant-voice-pe/blob/dev/LICENSE">固件许可证</a> · <a href="https://contributors.home-assistant.io/core/internals/assist-pipelines/">Assist 管线</a> · <a href="https://www.home-assistant.io/integrations/wyoming/">Wyoming</a></li>
+    <li id="ref-livekit"><strong>LiveKit ESP32 SDK</strong> 对 S3/P4 的实时 Opus 音频、部分视频发布和数据/RPC。S31 和端侧视频订阅需要独立验证或通道。<br><a href="https://docs.livekit.io/frontends/build/hardware/esp32/">ESP32 支持范围</a> · <a href="https://github.com/livekit/client-sdk-esp32">SDK 源码</a> · <a href="https://github.com/livekit/client-sdk-esp32/blob/main/components/livekit/examples/voice_agent/README.md">Voice Agent 示例</a> · <a href="https://docs.livekit.io/frontends/reference/tokens-grants/">访问凭证</a> · <a href="https://docs.livekit.io/transport/self-hosting/deployment/">自托管部署</a></li>
+    <li id="ref-local-gfx"><strong>本机 NICE_GFX 工程（应用侧）</strong> 参考 <code>E:\nice_gfx\nice_gfx\README_ZH.md</code> 的 Arduino 与原生界面说明，以及 <code>src\UI\View.h</code>、<code>src\UI\FreeRtosDataBridge.h</code> 的接口。应用示例可查 <code>examples\07_UI\GfxTouchDemo\README.md</code>。</li>
+    <li id="ref-silicon"><strong>乐鑫目标硬件</strong> 按芯片、具体开发板、硬件修订及 BSP 锁定支持范围。<br><a href="https://documentation.espressif.com/esp32-s31_datasheet_en.html">S31 数据手册</a> · <a href="https://documentation.espressif.com/esp32-p4_datasheet_en.html">P4 数据手册</a> · <a href="https://esp32-s31.espressif.com/en/faq">S31 工具链</a> · <a href="https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s31/esp32-s31-korvo-1/user_guide.html">S31 Korvo-1</a> · <a href="https://github.com/esp-mosaico/esp-mosaico-bsp">ESP-Mosaico BSP</a> · <a href="https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32p4/esp32-p4-function-ev-board/user_guide.html">P4 Function-EV</a> · <a href="https://github.com/espressif/esp-sr/blob/master/README.md">ESP-SR</a> · <a href="https://github.com/espressif/esp-webrtc-solution/releases">ESP-WebRTC</a> · <a href="https://docs.espressif.com/projects/esp-iot-solution/en/latest/usb/usb_device/usb_device_uac.html">USB UAC</a></li>
+  </ul>
+  <p class="note">代码复用前按模块核对许可证、二进制和模型制品条款，保留上游著作权声明。以公开接口接入 Home Assistant 等系统。Nice Partner 自身许可证待项目发布决策确认。</p>
+</section>
+  </main>
+</div>
+<footer>Nice Partner 技术设计 · Arduino 语音库与服务器端 · 2026-11-25</footer>
+<script>
+  (() => {
+    const coverage = document.querySelector("#coverage");
+    if (!coverage) return;
+    const rows = Array.from(coverage.querySelectorAll("tbody tr[data-phase]"));
+    const table = rows[0]?.closest("table");
+    if (!table) return;
+
+    if (!table.parentElement.classList.contains("table-scroll")) {
+      const scroll = document.createElement("div");
+      scroll.className = "table-scroll";
+      table.before(scroll);
+      scroll.append(table);
+    }
+    const scroll = table.parentElement;
+    scroll.setAttribute("tabindex", "0");
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", "功能覆盖矩阵");
+    const toolbar = document.createElement("div");
+    toolbar.className = "filters";
+    toolbar.setAttribute("aria-label", "筛选功能覆盖");
+    const phases = [["all", "全部"], ["1", "M1"], ["2", "M2"], ["3", "M3"]];
+    const phaseButtons = phases.map(([value, label]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.dataset.value = value;
+      button.setAttribute("aria-pressed", String(value === "all"));
+      toolbar.append(button);
+      return button;
+    });
+    const search = document.createElement("input");
+    search.type = "search";
+    search.placeholder = "搜索功能或参考项目";
+    search.setAttribute("aria-label", search.placeholder);
+    toolbar.append(search);
+    const status = document.createElement("p");
+    status.className = "filter-meta";
+    status.setAttribute("role", "status");
+    const empty = document.createElement("p");
+    empty.className = "filter-none";
+    empty.textContent = "没有匹配项，可清空关键词或切换阶段。";
+    empty.hidden = true;
+    scroll.before(toolbar, status);
+    scroll.after(empty);
+
+    let phase = "all";
+    const refresh = () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const row of rows) {
+        const matches = (phase === "all" || row.dataset.phase === phase)
+          && row.textContent.toLocaleLowerCase().includes(query);
+        row.hidden = !matches;
+        if (matches) visible++;
+      }
+      status.textContent = "显示 " + visible + " / " + rows.length + " 项";
+      empty.hidden = visible > 0;
+    };
+    for (const button of phaseButtons) {
+      button.addEventListener("click", () => {
+        phase = button.dataset.value;
+        for (const option of phaseButtons) {
+          option.setAttribute("aria-pressed", String(option === button));
+        }
+        refresh();
+      });
+    }
+    search.addEventListener("input", refresh);
+    refresh();
+  })();
+
+  (() => {
+    const links = Array.from(document.querySelectorAll("nav a[href^='#']"));
+    const update = () => {
+      const id = location.hash || "#overview";
+      for (const link of links) {
+        if (link.getAttribute("href") === id) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      }
+    };
+    window.addEventListener("hashchange", update);
+    update();
+  })();
+</script>
+</body>
+</html>

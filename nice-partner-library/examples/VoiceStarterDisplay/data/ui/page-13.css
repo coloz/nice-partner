@@ -1,0 +1,22 @@
+
+main{width:800px;height:480px;position:relative;background:#101211;color:#f3f3ee;font-family:GfxSmoothCN16;font-size:16px;}
+p{margin:0;padding:0;overflow:hidden;}
+.tp-muted{color:#adb3a9;}.tp-tone{color:#ffa686;}.tp-title{font-family:GfxSmoothBoldCN24;font-size:24px;}
+.tp-display{font-family:GfxSmoothBoldCN36;font-size:36px;}
+.tp-reading{font-family:GfxSmoothCN24;font-size:24px;}
+.tp-semibold{font-family:GfxSmoothBoldCN16;font-size:16px;}
+.tp-time{font-family:GfxNarrow32;font-size:32px;}
+.tp-action{background:transparent;color:#f3f3ee;border:0;padding:0;border-radius:4px;font-family:GfxSmoothBoldCN16;font-size:16px;}
+.tp-action:active{background:#181c19;}
+.tp-primary{color:#ffa686;}.tp-left{text-align:left;}
+.tp-tile p,.tp-tile div,.tp-tile gfx-icon{pointer-events:none;}
+
+
+.tool-text { margin: 0; padding: 0; overflow: hidden; pointer-events: none; }
+button.tool-button { padding: 0; font-family: GfxSmoothBoldCN16; font-size: 16px; color: #f3f3ee; border: 0; border-radius: 5px; background: transparent; }
+button.tool-button:active { background: #222723; }
+button.tool-primary { color: #ffa686; }
+.tool-progress { background: transparent; color: #181c19; pointer-events: none; }
+.tool-progress::part(track) { background: #434943; }
+.tool-progress::part(fill) { background: #ff5b2b; }
+gfx-switch.tool-switch::part(fill) { background: #ffa686; }

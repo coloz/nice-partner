@@ -1,0 +1,252 @@
+{
+  "compiler": "@nice-gfx/html-ui",
+  "resourceVersion": 19,
+  "dependencies": {
+    "NICE_GFX": {
+      "name": "NICE_GFX",
+      "repository": "https://github.com/ailyProject/nice-gfx",
+      "version": "1.0.0",
+      "workspacePath": "E:\\nice_gfx\\nice_gfx"
+    }
+  },
+  "stats": {
+    "focusStyleCount": 0,
+    "focusStyleBytes": 0,
+    "behaviorBytes": 160,
+    "componentBytes": 0,
+    "motionBytes": 576,
+    "mediaPlaybackBytes": 0,
+    "inputFieldBytes": 0,
+    "shapeCount": 16,
+    "shapeBytes": 428,
+    "model3dBytes": 0,
+    "mediaBytes": 11900,
+    "fontBytes": 1264286,
+    "fontExport": {
+      "mode": "used",
+      "fullFonts": [
+        "UnifontCN16"
+      ],
+      "fonts": [
+        {
+          "id": "GfxIndustrial64",
+          "mode": "full",
+          "fullBytes": 209856,
+          "exportedBytes": 209856,
+          "glyphCount": 96,
+          "cjkCount": 0,
+          "missingCodepoints": []
+        },
+        {
+          "id": "GfxNarrow32",
+          "mode": "full",
+          "fullBytes": 40512,
+          "exportedBytes": 40512,
+          "glyphCount": 96,
+          "cjkCount": 0,
+          "missingCodepoints": []
+        },
+        {
+          "id": "GfxSmoothBoldCN16",
+          "mode": "used",
+          "fullBytes": 1342120,
+          "exportedBytes": 70132,
+          "bitmapBytes": 69344,
+          "indexBytes": 788,
+          "glyphCount": 394,
+          "cjkCount": 292,
+          "missingCodepoints": []
+        },
+        {
+          "id": "GfxSmoothBoldCN20",
+          "mode": "used",
+          "fullBytes": 2126280,
+          "exportedBytes": 111954,
+          "bitmapBytes": 111160,
+          "indexBytes": 794,
+          "glyphCount": 397,
+          "cjkCount": 293,
+          "missingCodepoints": []
+        },
+        {
+          "id": "GfxSmoothBoldCN24",
+          "mode": "used",
+          "fullBytes": 2910440,
+          "exportedBytes": 152084,
+          "bitmapBytes": 151296,
+          "indexBytes": 788,
+          "glyphCount": 394,
+          "cjkCount": 292,
+          "missingCodepoints": []
+        },
+        {
+          "id": "GfxSmoothBoldCN36",
+          "mode": "used",
+          "fullBytes": 6529640,
+          "exportedBytes": 341204,
+          "bitmapBytes": 340416,
+          "indexBytes": 788,
+          "glyphCount": 394,
+          "cjkCount": 292,
+          "missingCodepoints": []
+        },
+        {
+          "id": "UnifontCN16",
+          "mode": "full",
+          "fullBytes": 256360,
+          "exportedBytes": 256360,
+          "glyphCount": 7540,
+          "cjkCount": 6763,
+          "missingCodepoints": []
+        },
+        {
+          "id": "GfxSmoothCN16",
+          "mode": "used",
+          "fullBytes": 1342120,
+          "exportedBytes": 71734,
+          "bitmapBytes": 70928,
+          "indexBytes": 806,
+          "glyphCount": 403,
+          "cjkCount": 301,
+          "missingCodepoints": []
+        },
+        {
+          "id": "GfxSmoothLatin16",
+          "mode": "full",
+          "fullBytes": 10450,
+          "exportedBytes": 10450,
+          "glyphCount": 95,
+          "cjkCount": 0,
+          "missingCodepoints": []
+        }
+      ],
+      "fullBytes": 14767778,
+      "exportedBytes": 1264286,
+      "savedBytes": 13503492
+    },
+    "chartBufferBytes": 0,
+    "navigationBytes": 360,
+    "systemChromeBytes": 0,
+    "gradientCount": 0,
+    "gradientPaletteCount": 0,
+    "gradientBytes": 0,
+    "iconCount": 19,
+    "iconBytes": 4342,
+    "pages": 18,
+    "nodes": 894,
+    "estimatedResourceBytes": 1427632
+  },
+  "flashBudget": {
+    "appPartitionBytes": 3145728,
+    "partition": "app3M_fat9M_16MB",
+    "initialMediaBytes": 6420,
+    "initialModel3dBytes": 0,
+    "model3dStorage": "compressed",
+    "exportedMediaBytes": 11900,
+    "linkedResourceBytesLowerBound": 1280528,
+    "estimatedResourceBytes": 1427632,
+    "exceedsCapacity": false
+  },
+  "diagnostics": [],
+  "hardware": {
+    "board": "esp32:esp32:esp32s31:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,CDCOnBoot=default",
+    "display": "ST7262_800x480_RGB",
+    "cs": "-1",
+    "dc": "-1",
+    "reset": "-1",
+    "te": "-1",
+    "sck": "-1",
+    "mosi": "-1",
+    "miso": "-1",
+    "backlight": "-1",
+    "disp": "38",
+    "frequency": 40000000,
+    "rotation": 0,
+    "bufferLines": 16,
+    "edgeBack": false,
+    "swipeHome": false,
+    "wr": "-1",
+    "rd": "-1",
+    "dataPins": [
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "33",
+      "34",
+      "35",
+      "36"
+    ],
+    "touch": "gt1151",
+    "touchCs": "-1",
+    "touchIrq": "-1",
+    "touchClock": "-1",
+    "touchMosi": "-1",
+    "touchMiso": "-1",
+    "touchSda": "0",
+    "touchScl": "1",
+    "touchReset": "-1",
+    "touchAddress": 20,
+    "calibration": [
+      300,
+      3600,
+      300,
+      3600,
+      3
+    ],
+    "pclk": "40",
+    "hsync": "44",
+    "vsync": "45",
+    "de": "43",
+    "pclkHz": 26000000,
+    "rgbDataWidth": 16,
+    "rgbInitSpi": false,
+    "hsyncPulse": 1,
+    "hsyncBack": 40,
+    "hsyncFront": 20,
+    "vsyncPulse": 1,
+    "vsyncBack": 10,
+    "vsyncFront": 5,
+    "hsyncIdleLow": false,
+    "vsyncIdleLow": false,
+    "deIdleHigh": false,
+    "pclkActiveNeg": true,
+    "preset": "esp32-s31-korvo-1"
+  },
+  "bundledLibraries": {
+    "NICE_GFX": "src/libraries/NICE_GFX"
+  },
+  "theme": {
+    "lightSource": "project-light.gfx.json",
+    "fontsShared": true,
+    "colors": {
+      "#101211": "#f3f3ee",
+      "#f3f3ee": "#111411",
+      "#adb3a9": "#50594f",
+      "#ffa686": "#a73315",
+      "#181c19": "#e9eae3",
+      "#ff5b2b": "#ff5b2b",
+      "#434943": "#cacfc6",
+      "#c6cec3": "#3c493e",
+      "#333a34": "#d7dcd2",
+      "#222723": "#e2e6de"
+    },
+    "media": [
+      "tp-ribbon",
+      "tp-ribbon-light"
+    ],
+    "estimatedSingleThemeBytes": [
+      1427632,
+      1427632
+    ],
+    "note": "Single-theme estimates include both JPEGs. Combined firmware also links alternate page and shape descriptors."
+  }
+}

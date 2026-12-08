@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Nice Partner · 我的语音设备</title>
+  <link rel="stylesheet" href="/console.css">
+  <script type="module" src="/user-console.js"></script>
+</head>
+<body>
+  <main id="user-login" class="login-shell" hidden>
+    <form id="user-login-form" class="login-card user-login-card">
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Nice Partner</div>
+      <h1>登录设备控制台</h1>
+      <p class="muted">使用管理员分配的账户管理你的语音设备。</p>
+      <label>登录名<input id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label>密码<input id="user-password" name="password" type="password" required autocomplete="current-password"></label>
+      <p id="user-login-error" class="error" role="alert" hidden></p>
+      <button class="primary wide" type="submit">登录</button>
+      <a class="login-switch" href="/">管理员登录</a>
+    </form>
+  </main>
+  <div id="user-workspace" class="user-workspace" hidden>
+    <header class="user-header"><div class="user-header-inner">
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Nice Partner</div>
+      <div class="header-tools"><span id="user-identity"></span><button id="user-logout" type="button" class="quiet">退出登录</button></div>
+    </div></header>
+    <main class="user-canvas">
+      <div class="page-head"><div><h1>我的语音设备</h1><p class="muted">选择设备，设置它与你交谈时的角色和音色。</p></div><button type="button" id="user-refresh" class="quiet">刷新状态</button></div>
+      <p class="user-notice" id="user-notice" role="status" aria-live="polite" hidden></p>
+      <section id="no-devices" class="surface user-empty" hidden><h2>尚未分配设备</h2><p class="muted">请联系管理员，将设备分配给当前账户。</p></section>
+      <div id="user-devices" class="device-columns" hidden>
+        <section class="surface device-chooser" aria-labelledby="choose-title">
+          <div class="list-head"><h2 id="choose-title">设备列表</h2><span id="device-count" class="hint"></span></div>
+          <div id="owned-devices"></div>
+        </section>
+        <section class="surface device-editor" aria-labelledby="device-title">
+          <div class="device-editor-head"><div><h2 id="device-title"></h2><span class="sub" id="device-id"></span></div><span id="editor-status" class="tag"></span></div>
+          <p id="last-seen" class="hint"></p>
+          <form id="device-form">
+            <fieldset><legend>对话角色</legend>
+              <label class="inline-choice"><input id="default-role" type="checkbox">使用默认角色</label>
+              <div id="custom-role" hidden>
+                <label for="role-prompt">角色提示词</label>
+                <textarea id="role-prompt" rows="5" placeholder="例如：你是一位耐心的中文老师。先用一句话回答，再举一个生活中的例子。" aria-describedby="role-count"></textarea>
+                <p id="role-count" class="hint"></p>
+              </div>
+            </fieldset>
+            <div><label>回复音色<select id="user-voice" aria-describedby="voice-hint"></select></label>
+              <p id="voice-hint" class="hint" hidden>当前语音服务仅提供默认音色。</p>
+            </div>
+            <div class="settings-footer"><span class="hint" id="draft-status" role="status"></span><button id="save-settings" class="primary" type="submit">保存设置</button></div>
+          </form>
+        </section>
+      </div>
+      <section class="surface memory-panel" aria-labelledby="memory-heading" hidden id="personal-memory">
+        <div class="device-editor-head"><h2 id="memory-heading">我的长期记忆</h2><span class="tag" id="memory-count"></span></div>
+        <label class="inline-choice"><input id="memory-enabled" type="checkbox">在我的设备上使用长期记忆</label>
+        <p class="hint">开启后，可以说“记住，我叫小林”。同一账户的设备共享这些信息，回答时会把相关条目发送给设备配置的模型服务。</p>
+        <ul id="memory-list"></ul>
+        <form id="memory-form">
+          <label>名称<input id="memory-label" maxlength="48" required placeholder="例如：称呼"></label>
+          <label>内容<input id="memory-value" maxlength="160" required placeholder="例如：小林"></label>
+          <div class="row"><button type="submit" class="primary" id="memory-save">添加记忆</button><button type="button" id="memory-cancel" hidden>取消编辑</button></div>
+        </form>
+        <p class="hint" id="memory-status" role="status"></p>
+      </section>
+    </main>
+  </div>
+  <p id="user-starting" class="starting" role="status">正在读取登录状态…</p>
+</body>
+</html>

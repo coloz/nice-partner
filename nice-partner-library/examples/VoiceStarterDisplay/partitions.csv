@@ -1,0 +1,8 @@
+# 16 MiB Korvo. One application slot holds both the UI resources and wake model.
+# Retain the FAT volume address from the original AI_Dark 16 MiB layout.
+# Name,    Type, SubType, Offset,    Size,      Flags
+nvs,       data, nvs,     0x9000,    0x5000,
+otadata,   data, ota,     0xe000,    0x2000,
+app0,      app,  ota_0,   0x10000,   0x600000,
+ffat,      data, fat,     0x610000,  0x9e0000,
+coredump,  data, coredump,0xff0000,  0x10000,

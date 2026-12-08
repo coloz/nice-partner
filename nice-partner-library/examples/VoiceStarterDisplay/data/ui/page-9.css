@@ -1,0 +1,26 @@
+
+main{width:800px;height:480px;position:relative;background:#101211;color:#f3f3ee;font-family:GfxSmoothCN16;font-size:16px;}
+p{margin:0;padding:0;overflow:hidden;}
+.tp-muted{color:#adb3a9;}.tp-tone{color:#ffa686;}.tp-title{font-family:GfxSmoothBoldCN24;font-size:24px;}
+.tp-display{font-family:GfxSmoothBoldCN36;font-size:36px;}
+.tp-reading{font-family:GfxSmoothCN24;font-size:24px;}
+.tp-semibold{font-family:GfxSmoothBoldCN16;font-size:16px;}
+.tp-time{font-family:GfxNarrow32;font-size:32px;}
+.tp-action{background:transparent;color:#f3f3ee;border:0;padding:0;border-radius:4px;font-family:GfxSmoothBoldCN16;font-size:16px;}
+.tp-action:active{background:#181c19;}
+.tp-primary{color:#ffa686;}.tp-left{text-align:left;}
+.tp-tile p,.tp-tile div,.tp-tile gfx-icon{pointer-events:none;}
+
+
+.tasks-static { padding:0; margin:0; pointer-events:none; }
+.tasks-text { background:transparent; }
+button.tasks-button { padding:0; border:1px solid #434943; border-radius:2px; background:#101211; color:#f3f3ee; font-family:GfxSmoothBoldCN16; font-size:16px; }
+button.tasks-button:active { background:#222723; }
+button.tasks-focus { color:#ffa686; border-color:#ff5b2b; }
+button.tasks-primary { color:#ffa686; border-color:#ff5b2b; background:#222723; }
+button.tasks-primary:active { background:#181c19; }
+button.tasks-primary:disabled { background:#222723; }
+button.tasks-plain:disabled,button.tasks-focus:disabled { background:#222723; }
+.tasks-progress { padding:0; background:transparent; pointer-events:none; }
+.tasks-progress::part(track) { background:#434943; height:5px; }
+.tasks-progress::part(fill) { background:#ff5b2b; }
