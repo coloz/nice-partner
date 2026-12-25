@@ -83,6 +83,8 @@ static void onVoiceEvent(const nicepartner::Event &event, void *) {
       }
       dirty = true;
       break;
+    case EventType::ActivationRequired:
+    case EventType::PairingRequired:
     case EventType::Connected: dirty = true; break;
     default: break;
   }
@@ -118,6 +120,8 @@ static TextPage paginate(const String &text, unsigned selected) {
 static const char *connection() {
   if (!device.audioOk) return "音频故障";
   if (!device.configured) return "待配置";
+  if (device.session.pairingRequired) return "等待 Muse 配对";
+  if (device.session.activationCode.length()) return device.session.activationCode.c_str();
   if (!device.session.ready) return device.session.lastError.length() ? "连接失败" : "连接中";
   return device.session.inputMuted ? "麦克风静音" : "服务在线";
 }
@@ -184,8 +188,14 @@ static void updateView() {
     if (!device.audioOk) connectionDetail = "音频硬件未就绪";
     else if (!device.configured) connectionDetail = "请检查串口配置";
     else if (device.session.ready) connectionDetail = "与服务器已连接";
+    else if (device.session.activationCode.length()) connectionDetail = "在 xiaozhi.me 输入激活码";
+    else if (device.session.pairingRequired) connectionDetail = "请在 Muse App 中添加设备";
+#ifdef MUSE
+    else connectionDetail = device.session.lastError.length() ? "请查看 Muse 串口日志" : "等待 Muse 建立连接";
+#else
     else if (WiFi.status() != WL_CONNECTED) connectionDetail = "等待无线网络";
     else if (device.session.lastError.length()) connectionDetail = "请检查地址、时间、证书和令牌。";
+#endif
     label("tools-desktop-check-detail",connectionDetail);
     label("tools-desktop-agenda-hint",device.session.inputMuted ? "已关闭" : "已开启");
     label("tools-desktop-tasks-hint",device.speakerOn ? "已开启" : "已关闭");
@@ -282,6 +292,8 @@ static void poll() {
     const bool playing = physicallyPlaying(next);
     dirty |= device.speakerOn != next.speakerOn || device.session.inputMuted != next.session.inputMuted ||
              device.audioOk != next.audioOk || device.configured != next.configured ||
+             device.session.activationCode != next.session.activationCode ||
+             device.session.pairingRequired != next.session.pairingRequired ||
              previouslyReady != next.session.ready || state != previousState;
     if (next.session.turn) {
       const bool turnChanged = next.session.turn.id != device.session.turn.id ||

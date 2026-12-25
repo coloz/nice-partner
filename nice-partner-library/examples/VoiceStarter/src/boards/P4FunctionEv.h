@@ -1,7 +1,9 @@
 #pragma once
 #include <NicePartnerVoiceBoard.h>
 #include <ESP32ES8311.h>
+#ifndef MUSE
 #include <ETH.h>
+#endif
 
 namespace voice_starter {
 
@@ -21,6 +23,9 @@ inline bool startP4Codec() {
   return false;
 }
 
+#ifdef MUSE
+inline constexpr auto startP4Ethernet = nullptr;
+#else
 inline bool startP4Ethernet(const char *, const char *) {
 #if VOICESTARTER_BOARD == VOICESTARTER_BOARD_P4X_C5_FUNCTION_EV
   return ETH.begin(ETH_PHY_IP101, 1, 31, 52, 51, EMAC_CLK_EXT_IN);
@@ -28,6 +33,7 @@ inline bool startP4Ethernet(const char *, const char *) {
   return ETH.begin();
 #endif
 }
+#endif
 
 inline constexpr BoardProfile boardProfile{
 #if VOICESTARTER_BOARD == VOICESTARTER_BOARD_P4X_C5_FUNCTION_EV

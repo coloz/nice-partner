@@ -1,7 +1,24 @@
 #pragma once
+#if defined(XIAOZHI) && defined(MUSE)
+#error "Select one official service: XIAOZHI or MUSE."
+#endif
+#ifdef NICEPARTNER_MUSE_NATIVE
+#include <cstdint>
+#include <string>
+#else
 #include <Arduino.h>
+#endif
+#if defined(MUSE) && !__has_include(<muse_chat.h>)
+#error "MUSE requires the on-device Meta Muse Gadget SDK. See nice-partner-library/extras/muse/README.md."
+#endif
+#ifdef XIAOZHI
+#include <opus.h>  // Also makes Arduino discover esp32_opus for the library translation units.
+#endif
 
 namespace nicepartner {
+#ifdef NICEPARTNER_MUSE_NATIVE
+using String = std::string;
+#endif
 
 struct Config {
   const char* host = nullptr;
@@ -23,7 +40,8 @@ struct TurnHandle {
 enum class State { Stopped, Connecting, Idle, Listening, Waiting, Receiving, Completed };
 enum class EventType {
   Connected, Disconnected, TurnStarted, Transcript, AudioReady, ReplyEnded,
-  Cancelled, PlaybackReset, PlaybackFinished, Error, TurnAcknowledged
+  Cancelled, PlaybackReset, PlaybackFinished, Error, TurnAcknowledged, ActivationRequired,
+  PairingRequired
 };
 struct Event {
   EventType type = EventType::Error;
@@ -46,6 +64,8 @@ struct Snapshot {
   uint32_t firstPcmMs = 0;
   uint32_t lastPcmMs = 0;
   uint32_t maxPcmGapMs = 0;
+  String activationCode;  // Official service binding code, including any leading zeroes.
+  bool pairingRequired = false;  // Muse is waiting for setup in the phone app.
 };
 struct ReadResult {
   size_t count = 0;
@@ -54,12 +74,18 @@ struct ReadResult {
 };
 using EventCallback = void (*)(const Event&, void*);
 
-class NicePartner {
+namespace detail {
+struct Session;
+using VoiceWorker = void (*)(Session&);
+void runXiaozhi(Session&);
+void runMuse(Session&);
+}
+
+class PartnerClient {
  public:
-  NicePartner();
-  ~NicePartner();
-  NicePartner(const NicePartner&) = delete;
-  NicePartner& operator=(const NicePartner&) = delete;
+  ~PartnerClient();
+  PartnerClient(const PartnerClient&) = delete;
+  PartnerClient& operator=(const PartnerClient&) = delete;
 
   bool begin(const Config& config);
   void stop();
@@ -76,9 +102,28 @@ class NicePartner {
   void onEvent(EventCallback callback, void* context = nullptr);
   void poll();
 
+ protected:
+  explicit PartnerClient(detail::VoiceWorker worker, bool opus = false);
+
  private:
   struct Impl;
   Impl* impl_;
 };
+
+namespace detail {
+// Bind the worker in the sketch, where Arduino's sketch-local macros are visible.
+template<VoiceWorker worker, bool opus = false>
+class Client : public PartnerClient {
+ public:
+  Client() : PartnerClient(worker, opus) {}
+};
+}
+#ifdef XIAOZHI
+using NicePartner = detail::Client<detail::runXiaozhi, true>;
+#elif defined(MUSE)
+using NicePartner = detail::Client<detail::runMuse>;
+#else
+using NicePartner = detail::Client<nullptr>;
+#endif
 
 }  // namespace nicepartner

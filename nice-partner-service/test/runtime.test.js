@@ -11,7 +11,7 @@ import { X509Certificate } from 'node:crypto';
 import WebSocket, { WebSocketServer } from 'ws';
 import { createService } from '../src/server.js';
 import { loadTLS } from '../src/tls.js';
-import { decodeWav, encodeWav, httpRejection, Resampler, upstreamRejection } from '../src/voice.js';
+import { decodeWav, encodeWav, httpRejection, MAX_INPUT, Resampler, upstreamRejection } from '../src/voice.js';
 import { VoiceRoute } from '../src/voice-route.js';
 import { deviceHistory, nextAudioDeadline } from '../src/voice-session.js';
 import { openStore } from '../src/management.js';
@@ -35,13 +35,18 @@ function memoryStore(profile = {mode:'fixture',route:'fixture'}) {
   };
 }
 
-function request(port, ca, path, {method='GET', data, headers={}} = {}) {
+function request(port, ca, path, {method='GET', data, headers={}, keepUploading=false} = {}) {
   return new Promise((resolve,reject)=>{
     const req = https.request({hostname:'127.0.0.1',port,path,method,ca,headers,agent:false},res=>{
       const chunks = []; res.on('data',c=>chunks.push(c));
-      res.on('end',()=>resolve({code:res.statusCode,body:Buffer.concat(chunks)}));
+      res.on('error',reject);
+      res.on('end',()=>resolve({code:res.statusCode,body:Buffer.concat(chunks),headers:res.headers}));
     });
-    req.on('error',reject); req.end(data);
+    req.on('error',reject);
+    if (keepUploading) {
+      req.setTimeout(3000,()=>req.destroy(new Error('Upload rejection timed out')));
+      req.write(data);
+    } else req.end(data);
   });
 }
 
@@ -103,6 +108,65 @@ test('HTTPS CA, talk jobs and native ESP32 frame/cancel lifecycle', {timeout:250
   store.token='rotated';
   const revoked=once(dev.ws,'close'); dev.send('audio.open',3); assert.equal((await revoked)[0],1008);
   await wait(10); assert.equal(store.online,0);
+});
+
+test('HTTP payload limits return JSON errors for declared and chunked uploads', async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'nice-upload-'));
+  const tls=loadTLS(dir,['127.0.0.1']);
+  const store=memoryStore(), server=createService({store,tls});
+  t.after(async()=>{await close(server);await rm(dir,{recursive:true,force:true});});
+  const port=await listen(server);
+  const audio={authorization:'Bearer token','content-type':'application/octet-stream'};
+  const chunked={'transfer-encoding':'chunked'};
+  const wav=await request(port,tls.ca,'/v1/talk',{method:'POST',
+    headers:{...audio,...chunked,'content-type':'audio/wav'},keepUploading:true,
+    data:encodeWav(Buffer.alloc(MAX_INPUT+4096))});
+  assert.equal(wav.code,413);
+  assert.equal(JSON.parse(wav.body).error,'InputTooLong');
+  assert.equal(wav.headers.connection,'close');
+
+  const login=await request(port,tls.ca,'/api/admin/login',{method:'POST',
+    headers:{...chunked,'content-type':'application/json'},keepUploading:true,
+    data:JSON.stringify({password:'a'.repeat(17000)})});
+  assert.equal(login.code,413);
+  assert.equal(JSON.parse(login.body).error,'RequestTooLarge');
+
+  const raw=await request(port,tls.ca,'/v1/talk',{method:'POST',
+    headers:{...audio,'content-length':MAX_INPUT+2},data:Buffer.alloc(MAX_INPUT+2)});
+  assert.equal(raw.code,413);
+  assert.equal(JSON.parse(raw.body).error,'InputTooLong');
+
+  const wavWithLongAudio=await request(port,tls.ca,'/v1/talk',{method:'POST',
+    headers:{...audio,'content-type':'audio/wav'},data:encodeWav(Buffer.alloc(MAX_INPUT+2))});
+  assert.equal(wavWithLongAudio.code,413);
+  assert.equal(JSON.parse(wavWithLongAudio.body).error,'InputTooLong');
+  assert.equal(store.reports.length,0);
+
+  const maxLengthWav=await request(port,tls.ca,'/v1/talk',{method:'POST',
+    headers:{...audio,'content-type':'audio/wav'},data:encodeWav(Buffer.alloc(MAX_INPUT,0x22))});
+  assert.equal(maxLengthWav.code,202);
+});
+
+test('service shutdown rejects an unfinished audio upload before closing', async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'nice-upload-shutdown-'));
+  const tls=loadTLS(dir,['127.0.0.1']);
+  const store=memoryStore();
+  const {promise:started,resolve:markStarted}=Promise.withResolvers();
+  const authenticate=store.authenticateDevice.bind(store);
+  store.authenticateDevice=bearer=>{markStarted();return authenticate(bearer);};
+  const server=createService({store,tls});
+  const port=await listen(server);
+  let closing;
+  t.after(async()=>{await (closing ?? close(server));await rm(dir,{recursive:true,force:true});});
+  const upload=request(port,tls.ca,'/v1/talk',{method:'POST',keepUploading:true,
+    headers:{authorization:'Bearer token','content-type':'application/octet-stream'},data:speech});
+  await started;
+  closing=close(server);
+  const response=await upload;
+  assert.equal(response.code,503);
+  assert.equal(JSON.parse(response.body).error,'ServiceUnavailable');
+  await closing;
+  assert.equal(store.reports.length,0);
 });
 
 test('SSE, streaming TTS and pool recovery only on initial explicit ASR rate limit', async t=>{

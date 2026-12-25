@@ -9,7 +9,7 @@ struct BoardProfile {
   const char *name;
   int bclk, ws, dout, din;
   int mclk = -1;
-  i2s_port_t port = I2S_NUM_0;
+  decltype(i2s_chan_config_t::id) port = I2S_NUM_0;
   unsigned micSlot = 0;
   int adcKey = -1;
   int ampGpio = -1;

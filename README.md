@@ -20,7 +20,9 @@ flowchart LR
     Service <-->|"语音和模型请求"| Model["上游模型服务"]
 ```
 
-ESP32 只连接网关，不直接访问 Agent 或上游模型。设备使用自己的访问令牌和网关 CA 建立连接，模型 API Key 保存在网关。网关验证设备或用户身份后，再向 Agent 传递已核实的账号 ID。Agent 离线时，不影响普通语音问答。
+上图是默认的局域网模式。设备使用自己的访问令牌和网关 CA 建立连接，模型 API Key 保存在网关。网关验证设备或用户身份后，再向 Agent 传递已核实的账号 ID。Agent 离线时，不影响普通语音问答。
+
+设备端也可以直连官方服务。在草图中定义 `XIAOZHI` 使用小智，通过控制台激活设备。定义 `MUSE` 使用 Meta Muse Gadgets，通过 Muse App 配对，按键发送语音留言并接收文字回复。Muse 示例需与官方 Gadget SDK 一起构建。[小智接入](nice-partner-library/README.md#小智官方服务) · [Muse 接入](nice-partner-library/extras/muse/README.md)
 
 ## 快速开始
 

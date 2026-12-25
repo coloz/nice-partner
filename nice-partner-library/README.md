@@ -4,6 +4,37 @@ NicePartner 将应用采集的 **16 kHz 单声道 PCM16** 流式发送给局域�
 
 ## 安装与连接
 
+### Meta Muse Gadgets 官方服务
+
+在首次包含 `NicePartner.h` 前定义 `MUSE`，即可把 `startTurn()`、`writePcm()` 和 `endTurn()` 接到 Muse 官方语音留言。设备通过 Wi-Fi 直连配对账号的 Muse，识别结果和回复文字通过 `Transcript` 事件交付。首次配对使用个人 Gadget SDK token、Muse 手机 App 和板上按键。小智和 Muse 两个宏只能选一个。
+
+Muse 模式依赖在同一块板上运行的 **Meta Muse Gadget SDK**。请用附带的 ESP-IDF 工程将草图和官方配对、传输组件一起编进固件。[VoiceStarterMuse 草图](examples/VoiceStarterMuse/VoiceStarterMuse.ino) · [接线、构建和配对步骤](extras/muse/README.md)
+
+### 小智官方服务
+
+在 Arduino 库管理器安装 **esp32_opus**（1.0.3 或以上）、**ArduinoJson** 和 **WebSockets**。打开 [VoiceStarterXiaozhi](examples/VoiceStarterXiaozhi/VoiceStarterXiaozhi.ino)，按 [VoiceStarter 板型说明](examples/VoiceStarter/README.md) 选板。Wi-Fi 板在 115200 波特率的串口输入 `ssid 网络名`、`pass 密码`、`reboot`。以太网板接入可访问互联网的网络。示例会通过 NTP 校时。
+
+首次绑定时，串口会打印激活码，VoiceStarterDisplay 也会在连接状态栏显示它。登录[小智控制台](https://xiaozhi.me/)，添加设备并输入完整激活码。设备会自动查询绑定结果、获取 WebSocket 地址和令牌。看到 `Connected and ready` 后即可用 `press` 和 `release` 对话。
+
+在已有草图中，把宏放在第一次包含 NicePartner 头文件之前。多文件工程也可统一传入编译参数 `-DXIAOZHI`。网络和系统时间就绪后，用默认配置启动即可。
+
+```cpp
+#define XIAOZHI
+#include <NicePartner.h>
+
+nicepartner::NicePartner voice;
+
+bool connectVoice() {
+  return voice.begin(nicepartner::Config{});
+}
+```
+
+`EventType::ActivationRequired` 的 `text` 和 `getSnapshot().activationCode` 提供字符串形式的激活码，保留前导零。设备以 MAC 和保存在 NVS `board/uuid` 的 Client-Id 标识自己。普通开发板使用 v1 绑定流程；具有官方预置序列号的设备使用 v2，以 eFuse Key 0 对服务端 challenge 做 HMAC-SHA256 签名。HTTPS 和 WSS 均使用 ESP32 板包的受信任 CA。断线后会重新获取连接凭据。
+
+应用仍读写 16 kHz 单声道 PCM16。小智模式以 60 ms Opus 帧上传，采集缓冲至少分配 120 ms，提交时给最后一个短帧补零。下行语音直接解码为 16 kHz PCM。激活和 WSS 握手完成后 `ready` 才为真。[官方激活协议](https://github.com/78/xiaozhi-esp32/blob/main/docs/ota.md) · [官方 WebSocket 协议](https://github.com/78/xiaozhi-esp32/blob/main/docs/websocket.md)
+
+### 局域网 NicePartner 服务
+
 在 Arduino IDE 安装 Espressif 的 ESP32 板包（S31 与 P4 的免按键前端使用 **4.0.0**；S3 按键语音可使用 **3.3.12**），以及库管理器中的 **WebSockets**（Markus Sattler，2.6.1 或以上）和 **ArduinoJson**（7 或以上）。从「项目 → 加载库 → 添加 ZIP 库」导入发布包 `NicePartner-0.2.3.zip`。从源码安装时，选用包含 `library.properties`、`src` 和 `examples` 的库目录。Arduino CLI 可直接传入 `--library <本目录>`。
 
 在相邻的 `nice-partner-service` 目录运行 `npm ci` 和 `npm start`，用终端显示的地址打开 Web 管理台。管理员密码在启动日志给出的 `admin-password.txt` 文件（Windows 新安装默认为 `%LOCALAPPDATA%\NicePartner\data`）。新建设备，将独立访问令牌和 状态目录中的 `ca.pem` 配置到草图。在管理台添加 API Key，并为设备选择默认、固定密钥或密钥池。草图完成 Wi-Fi 或以太网连接、同步系统时间，配置与服务端证书 SAN 对应的主机名或 IP。调用 `begin()` 后，库将在后台 FreeRTOS 任务中持续维护连接。首次实际握手成功后 `getSnapshot().ready` 为真。配置中的字符串在 `begin()` 返回前完成复制。

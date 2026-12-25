@@ -1,0 +1,15 @@
+#ifndef NICEPARTNER_MUSE_NATIVE
+#include <Arduino.h>
+#endif
+#include "@sketch@"
+
+extern "C" void nicepartner_sketch_task(void*) {
+#ifndef NICEPARTNER_MUSE_NATIVE
+  // Home Link has already initialized PSRAM and NVS and owns OTA rollback
+  // and BLE pairing. Only run the Arduino board hooks here.
+  init();
+  initVariant();
+#endif
+  setup();
+  for (;;) loop();
+}

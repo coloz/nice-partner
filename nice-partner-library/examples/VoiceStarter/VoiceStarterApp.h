@@ -535,15 +535,25 @@ void audioTask(void*) {
 
 void printEvent(const Event &event,void*) {
   if(observer) observer(event,observerContext);
+#ifdef MUSE
+#define VOICESTARTER_EVENT_LOG(...) printf(__VA_ARGS__)
+#else
+#define VOICESTARTER_EVENT_LOG(...) Serial.printf(__VA_ARGS__)
+#endif
   switch(event.type) {
-    case EventType::Connected: Serial.println("Connected and ready"); break;
-    case EventType::Disconnected: Serial.println("Disconnected; reconnecting"); break;
-    case EventType::TurnStarted: Serial.println("Listening"); break;
-    case EventType::Transcript: Serial.printf("%s: %s\n",event.role.c_str(),event.text.c_str()); break;
-    case EventType::Error: Serial.printf("Error: %s\n",event.text.c_str()); break;
-    case EventType::PlaybackFinished: Serial.println("Playback finished"); break;
+    case EventType::PairingRequired:
+      VOICESTARTER_EVENT_LOG("Pair this device in the Muse app\n"); break;
+    case EventType::ActivationRequired:
+      VOICESTARTER_EVENT_LOG("XiaoZhi: enter %s at https://xiaozhi.me/\n", event.text.c_str()); break;
+    case EventType::Connected: VOICESTARTER_EVENT_LOG("Connected and ready\n"); break;
+    case EventType::Disconnected: VOICESTARTER_EVENT_LOG("Disconnected; reconnecting\n"); break;
+    case EventType::TurnStarted: VOICESTARTER_EVENT_LOG("Listening\n"); break;
+    case EventType::Transcript: VOICESTARTER_EVENT_LOG("%s: %s\n",event.role.c_str(),event.text.c_str()); break;
+    case EventType::Error: VOICESTARTER_EVENT_LOG("Error: %s\n",event.text.c_str()); break;
+    case EventType::PlaybackFinished: VOICESTARTER_EVENT_LOG("Playback finished\n"); break;
     default: break;
   }
+#undef VOICESTARTER_EVENT_LOG
 }
 
 void serialCommand(const String &line) {
@@ -594,6 +604,7 @@ void serialCommand(const String &line) {
   if(line=="reboot") { ESP.restart(); return; }
   if(line=="status") {
     auto s=partner.getSnapshot();
+    if (s.activationCode.length()) Serial.printf("XiaoZhi activation code: %s\n",s.activationCode.c_str());
     Serial.printf("audio=%d configured=%d ready=%d turn=%lu muted=%d error=%s\n",audioOk,started,s.ready,
       (unsigned long)s.turn.id,s.inputMuted,s.lastError.c_str()); return;
   }
@@ -618,12 +629,17 @@ void begin(EventCallback callback=nullptr,void *context=nullptr,SerialCommandHan
   observer=callback;
   observerContext=context;
   extraSerialCommand=extraCommand;
+#ifndef MUSE
   Serial.begin(115200);
+#endif
   Serial.printf("VoiceStarter board: %s\n",boardProfile.name);
   prefs.begin("voice-starter",false);
   buttonAdc=prefs.getUShort("keyheld",0); idleAdc=prefs.getUShort("keyidle",0);
+#if !defined(XIAOZHI) && !defined(MUSE)
   host=prefs.getString("host"); certificate=prefs.getString("ca");
   token=prefs.getString("token"); deviceId=prefs.getString("id","starter");
+#endif
+#ifndef MUSE
   if (boardProfile.startNetwork) {
     const String ssid=prefs.getString("ssid"), password=prefs.getString("pass");
     if (!boardProfile.startNetwork(ssid.c_str(),password.c_str()))
@@ -631,6 +647,7 @@ void begin(EventCallback callback=nullptr,void *context=nullptr,SerialCommandHan
   }
   ntpServer=prefs.getString("ntp","pool.ntp.org");
   configTime(0,0,ntpServer.c_str());
+#endif
   audioOk=board.begin();
   if (!audioOk) Serial.println("Audio initialization failed; check board, codec and build options");
   commands=xQueueCreate(12,sizeof(Command));
@@ -645,9 +662,13 @@ void begin(EventCallback callback=nullptr,void *context=nullptr,SerialCommandHan
   // even if the transport worker has not yet drained the onset.
   config.captureBufferMs=1440;
 #endif
+#if defined(XIAOZHI) || defined(MUSE)
+  if (audioOk) {
+#else
   config.host=host.c_str(); config.rootCa=certificate.c_str();
   config.token=token.c_str(); config.deviceId=deviceId.c_str(); config.port=prefs.getUShort("port",8443);
   if (audioOk && host.length() && certificate.length() && token.length()) {
+#endif
     partner.onEvent(printEvent);
     started=partner.begin(config);
   }
@@ -659,10 +680,16 @@ void begin(EventCallback callback=nullptr,void *context=nullptr,SerialCommandHan
     xQueueSend(commands,&restored,0);
   }
 #endif
+#ifdef MUSE
+  printf("VoiceStarter audio=%d client=%d. Use the Muse app for pairing and the talk button for input.\n",
+         audioOk, started);
+#else
   Serial.println("VoiceStarter ready for setup. Type help or status.");
+#endif
 }
 
 void poll() {
+#ifndef MUSE
   static String line;
   static bool overflow=false;
   while (Serial.available()) {
@@ -674,6 +701,7 @@ void poll() {
     } else if(line.length()<2048) line+=c;
     else overflow=true;
   }
+#endif
   partner.poll();
   ResidualStats rs;
   if(residualReports && xQueueReceive(residualReports,&rs,0)==pdTRUE) {

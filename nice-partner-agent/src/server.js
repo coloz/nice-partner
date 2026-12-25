@@ -11,7 +11,7 @@ function json(res,status,body) {
 }
 async function read(req) {
   const chunks=[];let bytes=0;
-  for await (const chunk of req) {
+  for await (const chunk of req.iterator({destroyOnReturn:false})) {
     bytes+=chunk.length;
     if (bytes>16_384) throw new AgentError(413,'TooLarge','请求过大。');
     chunks.push(chunk);
@@ -52,6 +52,7 @@ export function createAgentServer({store,token,tools=[]}) {
       }
       throw new AgentError(405,'MethodNotAllowed','不支持此操作。');
     } catch (err) {
+      if (err?.code==='TooLarge' && !res.destroyed) res.setHeader('Connection','close');
       json(res,err instanceof AgentError ? err.status : 500,err instanceof AgentError ?
         {error:err.code,message:err.message} : {error:'AgentFailed',message:'个人助手暂时无法完成操作。'});
     }

@@ -2,15 +2,24 @@ import { randomBytes } from 'node:crypto';
 import { decodeWav, encodeWav, MAX_INPUT, MAX_REPLY, VoiceError } from './voice.js';
 import { VoiceRoute, publicVoiceError } from './voice-route.js';
 
+const WAV_OVERHEAD_LIMIT = 4096;
+
 export function json(res, status, body) {
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
   res.end(JSON.stringify(body));
+}
+
+function rejectUpload(res,status,error) {
+  if (res.destroyed || res.writableEnded) return;
+  res.setHeader('Connection','close');
+  json(res,status,{error});
 }
 
 export class TalkJobs {
   constructor(store,agent) {
     this.agent=agent;
     this.store = store; this.jobs = new Map(); this.uploads = new Set();
+    this.closing = false;
     this.expiry = setInterval(() => this.expire(),60000).unref();
   }
   expire() {
@@ -31,7 +40,9 @@ export class TalkJobs {
     }
   }
   async close() {
+    this.closing = true;
     clearInterval(this.expiry);
+    for (const {res} of this.uploads) rejectUpload(res,503,'ServiceUnavailable');
     for (const job of this.jobs.values()) job.abort?.abort();
     await Promise.all(Array.from(this.jobs.values(), j => j.task));
   }
@@ -65,28 +76,35 @@ export class TalkJobs {
   }
 
   async handle(req,res,path) {
+    if (this.closing) { rejectUpload(res,503,'ServiceUnavailable'); return; }
     this.expire();
     const device = this.store.authenticateDevice(req.headers.authorization);
     if (!device) { json(res,401,{error:'Unauthorized'}); return; }
     if (req.method === 'POST' && path === '/v1/talk') {
       const type = (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
       if (!['application/octet-stream','audio/wav','audio/x-wav'].includes(type)) { json(res,415,{error:'UnsupportedMediaType'}); return; }
+      const wav = type !== 'application/octet-stream';
+      const limit = wav ? MAX_INPUT + WAV_OVERHEAD_LIMIT : MAX_INPUT;
       const chunks = []; let size = 0;
-      const upload = {deviceId:device.id,revoked:false};
+      const upload = {deviceId:device.id,revoked:false,res};
       this.uploads.add(upload);
       try {
-        for await (const chunk of req) {
-          if (upload.revoked) { json(res,401,{error:'Unauthorized'}); return; }
+        // Keep the socket open long enough to return an error before ending the connection.
+        for await (const chunk of req.iterator({destroyOnReturn:false})) {
+          if (this.closing) return;
+          if (upload.revoked) { rejectUpload(res,401,'Unauthorized'); return; }
           size += chunk.length;
-          if (size > MAX_INPUT+4096) { json(res,413,{error:'InputTooLong'}); return; }
+          if (size > limit) { rejectUpload(res,413,'InputTooLong'); return; }
           chunks.push(chunk);
         }
       } finally { this.uploads.delete(upload); }
+      if (this.closing) return;
       let pcm = Buffer.concat(chunks,size);
-      if (type !== 'application/octet-stream') {
+      if (wav) {
         try { pcm = decodeWav(pcm); } catch { json(res,400,{error:'InvalidAudio'}); return; }
       }
-      if (pcm.length % 2 || pcm.length > MAX_INPUT) { json(res,400,{error:'InvalidAudio'}); return; }
+      if (pcm.length > MAX_INPUT) { json(res,413,{error:'InputTooLong'}); return; }
+      if (pcm.length % 2) { json(res,400,{error:'InvalidAudio'}); return; }
       const current = this.store.authenticateDevice(req.headers.authorization);
       if (upload.revoked || !current || current.id !== device.id || current.ownerId !== device.ownerId) {
         json(res,401,{error:'Unauthorized'}); return;

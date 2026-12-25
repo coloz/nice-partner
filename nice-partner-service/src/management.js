@@ -14,7 +14,7 @@ async function body(req) {
   if (type !== 'application/json') throw new ManagementError(415,'UnsupportedMediaType','请发送 JSON 对象。');
   const chunks = [];
   let size = 0;
-  for await (const part of req) {
+  for await (const part of req.iterator({destroyOnReturn:false})) {
     size += part.length;
     if (size > 16_384) throw new ManagementError(413,'RequestTooLarge','配置请求过大。');
     chunks.push(part);
@@ -235,10 +235,13 @@ export async function handleAdmin(req, res, store,agent=null) {
     }
     throw new ManagementError(404,'NotFound','接口不存在。');
   } catch (err) {
-    if (!res.headersSent && !res.destroyed) send(res, err instanceof ManagementError ? err.status : 500, {
-      error: err instanceof ManagementError ? err.code : 'InternalError',
-      message: err instanceof ManagementError ? err.message : '管理操作失败，请检查服务状态。',
-    });
+    if (!res.headersSent && !res.destroyed) {
+      if (err?.code === 'RequestTooLarge') res.setHeader('Connection','close');
+      send(res, err instanceof ManagementError ? err.status : 500, {
+        error: err instanceof ManagementError ? err.code : 'InternalError',
+        message: err instanceof ManagementError ? err.message : '管理操作失败，请检查服务状态。',
+      });
+    }
   }
   return true;
 }

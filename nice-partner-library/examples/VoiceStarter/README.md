@@ -1,5 +1,7 @@
 # VoiceStarter
 
+连接 Meta Muse Gadgets 时，在草图中定义 `MUSE`，用带官方 SDK 的工程构建。Muse 的串口和 Wi-Fi 由配对服务管理，按键和字幕示例见 [VoiceStarterMuse](../VoiceStarterMuse/VoiceStarterMuse.ino)。[Muse 构建和配对说明](../../extras/muse/README.md)
+
 同一份 Arduino 草图连接局域网内的 Nice Partner 服务，支持按住说话、松开提交、播报中按键打断和回连。启用 ESP-SR 后可用本地唤醒、语音自动判停、插话和短时追问。板级初始化和音频前端均在示例目录。
 
 带屏幕或其他交互部件的草图可在主 `.ino` 中包含一次 `<NicePartnerVoiceStarterExample.h>`，复用本示例的音频任务、配网、串口命令与 NVS 配置。在 `setup()` 调用 `voice_starter::begin(callback, context)`，在 `loop()` 调用 `voice_starter::poll()` 分发事件。`voice_starter::post(Command)` 将按钮操作送入音频任务。队列满时返回 `false`，界面可以提示重试。
@@ -7,6 +9,8 @@
 字幕事件提供角色、当前轮次、代次和 `final` 标志。界面应以同一角色的新文字替换临时字幕。`status().playingTurn` 在首个扬声器 DMA 块完成后标明实际开始播报的轮次，`PlaybackFinished` 表示本地已消费完该轮全部音频。`SpeakerOff` 关闭功放，设备继续收取字幕并按媒体时钟消费回复，`SpeakerOn` 可在当前轮恢复声音。麦克风隐私开关使用 `Mute` 和 `Unmute`。
 
 ## 准备
+
+接入小智官方服务时，可打开 [VoiceStarterXiaozhi](../VoiceStarterXiaozhi/VoiceStarterXiaozhi.ino)，或在当前草图首行定义 `XIAOZHI`。按下表选板，联网后在小智控制台输入串口显示的激活码。[官方服务配置与认证](../../README.md#小智官方服务)
 
 安装 NicePartner Arduino 库及其依赖，接 USB 数据线和板卡支持的扬声器。在 Arduino IDE 选择对应芯片的 **Dev Module**，并在 `BoardOptions.h` 取消注释 `VOICESTARTER_BOARD`，将值改为下表常量。Arduino 板型决定芯片、Flash 和 PSRAM，`VOICESTARTER_BOARD` 决定实际板级接线，两者必须匹配。启动时串口会打印所选板名。原有 S31 和 P4 草图未设置该选项时，继续使用原有板型。S3 不自动猜测板型。
 

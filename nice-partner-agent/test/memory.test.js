@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {request} from 'node:http';
 import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {MemoryStore} from '../src/memory-store.js';
 import {VoiceAgent} from '../src/agent.js';
+import {createAgentServer} from '../src/server.js';
 
 test('account memory persists encrypted, deduplicates, isolates users and supports correction, deletion and pause',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'nice-agent-memory-'));
@@ -21,7 +24,9 @@ test('account memory persists encrypted, deduplicates, isolates users and suppor
   await run('我喜欢摇滚吗？');await run('今天同事说他叫老王。');
   assert.equal(db.personalMemory('alice').items.length,3);
   assert.match((await run('我叫什么名字？','alice','kitchen')).reply,/林小鹿/);
-  assert.match(JSON.stringify((await run('推荐一首爵士乐')).messages),/爵士乐/);
+  const {messages}=await run('推荐一首爵士乐');
+  assert.deepEqual(JSON.parse(messages[1].content).savedFacts,[['喜好 1','爵士乐']]);
+  assert.deepEqual((await run('三加四等于几')).messages,[]);
   db.close();
   assert.ok(!(await readFile(join(dir,'agent.sqlite3'))).includes(Buffer.from('林小鹿')));
   db=new MemoryStore(dir);agent=new VoiceAgent(db);
@@ -36,6 +41,32 @@ test('account memory persists encrypted, deduplicates, isolates users and suppor
   db.setMemoryEnabled('alice',{enabled:true});
   await run('请忘记我的称呼。');
   assert.ok(!db.personalMemory('alice').items.some(i=>i.label==='称呼'));
+});
+
+test('Agent returns a JSON error when a request exceeds the body limit',async t=>{
+  const token='test-token'.repeat(4);
+  const server=createAgentServer({store:{},token});
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const response=await new Promise((resolve,reject)=>{
+    const req=request(`http://127.0.0.1:${server.address().port}/v1/users/alice/memory`,{
+      method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}
+    },async res=>{
+      try {
+        const chunks=[];
+        for await (const chunk of res) chunks.push(chunk);
+        resolve([res.statusCode,JSON.parse(Buffer.concat(chunks)),res.headers.connection]);
+      } catch (err) {reject(err);}
+      finally {req.destroy();}
+    });
+    req.on('error',reject);
+    req.setTimeout(3000,()=>req.destroy(new Error('Upload rejection timed out')));
+    req.write(JSON.stringify({label:'自定义',value:'a'.repeat(17000)}));
+  });
+  assert.equal(response[0],413);
+  assert.equal(response[1].error,'TooLarge');
+  assert.equal(response[2],'close');
 });
 
 test('tools dispatch only from the latest utterance and receive server-bound identity and cancellation',async t=>{

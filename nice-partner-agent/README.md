@@ -4,12 +4,12 @@ Agent 是独立的 Node.js 进程，负责个人记忆和已安装工具。它�
 
 ## 启动与部署
 
-两个项目目录并列放置。在 `nice-partner-service` 执行 `npm start`，网关会启动 Agent，等待本机端口就绪，意外退出后自动重启。网关退出时一并结束托管的 Agent。托管模式使用动态端口，记忆保存在网关状态目录的 `agent/` 子目录。Agent 离线期间仍可正常使用原有语音问答。
+两个项目目录并列放置。在 `nice-partner-service` 执行 `npm.cmd start`（Linux 下用 `npm start`），网关会启动 Agent，等待本机端口就绪，意外退出后自动重启。网关退出时一并结束托管的 Agent。托管模式使用动态端口，记忆保存在网关状态目录的 `agent/` 子目录。Agent 离线期间仍可正常使用原有语音问答。
 
 也可以分别部署。Agent 使用 Node.js 22.13 或更高版本和内置模块。在 Agent 目录执行：
 
 ```powershell
-npm start -- --port 8450 --state-dir E:/nice-partner-data/agent
+npm.cmd start -- --port 8450 --state-dir E:/nice-partner-data/agent
 ```
 
 在启动语音服务的 PowerShell 中指定：
@@ -17,7 +17,7 @@ npm start -- --port 8450 --state-dir E:/nice-partner-data/agent
 ```powershell
 $env:NICE_PARTNER_AGENT_URL = 'http://127.0.0.1:8450'
 $env:NICE_PARTNER_AGENT_TOKEN = (Get-Content -Raw 'E:/nice-partner-data/agent/agent-token.txt').Trim()
-npm start
+npm.cmd start
 ```
 
 指定 URL 后，网关使用外部 Agent 的生命周期。若希望沿用托管模式已有的记忆，将独立启动命令的 `--state-dir` 指向同一 Agent 数据目录。异机部署可通过 HTTPS 反向代理提供入口。备份时关闭 Agent 或使用一致的 SQLite 备份，同时保管 `memory.key`。
@@ -33,7 +33,7 @@ npm start
 | 请记住，我的咖啡口味是无糖。 | 保存自定义名称「咖啡口味」及其内容。 |
 | 我叫什么名字？／请忘记我的称呼。 | 读取或删除对应条目。 |
 
-首版采用中文规则识别独立的自述和明确的记忆指令，其他表达进入普通对话。每账号最多 32 条，名称最长 48、内容最长 160 个 UTF-16 单元。普通问答按当前转写与记忆的文字匹配程度选取最多 8 条，提供给设备配置的上游模型。只保存条目，不归档整段对话或原始音频。条目在本机以 AES-256-GCM 加密。输入转写有误时，可以在控制台纠正。
+首版采用中文规则识别独立的自述和明确的记忆指令，其他表达进入普通对话。每账号最多 32 条，名称最长 48、内容最长 160 个 UTF-16 单元。普通问答仅向设备配置的上游模型提供与当前转写有文字匹配的记忆，最多 8 条。只保存条目，不归档整段对话或原始音频。条目在本机以 AES-256-GCM 加密。输入转写有误时，可以在控制台纠正。
 
 Live 模式在转写完成后调用 Agent，匹配工具时直接合成工具结果，省去一次聊天模型调用。Realtime 模式继续在录音过程中上传音频；启用 Agent 时，提交后最多等 4 秒取得转写，以便先执行工具再生成回复。转写超时时继续语音回答，本轮跳过工具。Agent 的普通请求有超时，网关不会自动重放可能有副作用的操作。
 

@@ -50,10 +50,12 @@ test('real Agent process: Live speech stores and recalls across devices, ownersh
   }
   assert.match(await speak(input),/小林/);assert.equal(chats.length,0);
   assert.match(await speak('我叫什么名字？','kitchen'),/小林/);
-  await speak('讲个故事');assert.match(JSON.stringify(chats.at(-1)),/小林/);
+  const related='请按我的称呼和我打个招呼';
+  await speak(related);assert.match(JSON.stringify(chats.at(-1)),/小林/);
+  await speak('讲个故事');assert.doesNotMatch(JSON.stringify(chats.at(-1)),/savedFacts/);
   const stale=turn();await stale.ready;owner.userId='bob';
   assert.deepEqual(await stale.run('记住，我叫新主人'),{});
-  await speak('讲个故事');assert.doesNotMatch(JSON.stringify(chats.at(-1)),/小林/);
+  await speak(related);assert.doesNotMatch(JSON.stringify(chats.at(-1)),/小林/);
   owner.userId='alice';
   const address=client.address;
   assert.equal((await fetch(address+'/v1/health')).status,401);
@@ -62,7 +64,7 @@ test('real Agent process: Live speech stores and recalls across devices, ownersh
   process.kill(health.pid);
   await eventually(()=>client.address!==address && client.address);
   assert.match(await speak('我叫什么名字？'),/小林/);
-  await stop();await speak('讲个故事');
+  await stop();await speak(related);
   assert.doesNotMatch(JSON.stringify(chats.at(-1)),/小林/);
   assert.match(await speak('请记住，我叫阿杰。'),/离线/);
 });
@@ -94,8 +96,10 @@ test('Realtime dispatches only after final ASR, speaks the tool result and recal
   await speak();
   assert.ok(injected.some(i=>i.content[0].text.includes('记住了')));
   assert.equal((await client.request('alice','memory')).items[0].value,'成都');
-  injected.length=0;transcript='周末去哪里玩';await speak();
+  injected.length=0;transcript='我常住的城市周末有什么好玩的';await speak();
   assert.ok(injected.some(i=>i.content[0].text.includes('savedFacts') && i.content[0].text.includes('成都')));
+  injected.length=0;transcript='三加四等于几';await speak();
+  assert.ok(!injected.some(i=>i.content[0].text.includes('savedFacts')));
 });
 
 test('personal console proxies memory only for the authenticated account, enforces CSRF and handles an offline Agent',async t=>{

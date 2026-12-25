@@ -103,7 +103,7 @@ Windows 新安装使用当前账户的 `%LOCALAPPDATA%\NicePartner\data`。已�
 | `GET /ca.pem` | 下载公开 CA 证书 |
 | `WSS /v1/device/connect` | 设备持 Bearer 令牌接入，使用 v1 二进制音频与 JSON 控制帧 |
 | `POST /v1/pair/claim` | 自定义配对客户端提交 JSON 字段 `code`，领取设备 ID 与令牌 |
-| `POST /v1/talk` | 上传 16 kHz 单声道 PCM16LE 或 WAV，取得异步任务地址，完成后读取回复 WAV |
+| `POST /v1/talk` | 上传最多 60 秒的 16 kHz 单声道 PCM16LE 或 WAV，取得异步任务地址，完成后读取回复 WAV。录音超限返回 `413 InputTooLong`，服务关闭时中断的上传返回 `503 ServiceUnavailable`。 |
 | `GET /api/admin/state`、`/api/admin/diagnostics`、`/api/admin/audit` | 登录后读取公开配置、轮次诊断、配置变更 |
   
 运行 `npm.cmd test`（Linux 下为 `npm test`）。测试使用临时 SQLite 库、本地 TLS 与模拟模型端点，覆盖配对撤销、调度冷却与恢复、话轮取消、PCM 帧和上游协议。
